@@ -38,6 +38,8 @@ const ACTION_MOVES: Partial<Record<Action, GridMove>> = {
 const GAP_REM = 1.2;
 const CAPTION_REM = 2.4;
 const HEADER_REM = 3.2;
+/** Space above the first row so a focused (scaled-up) cell there isn't clipped by the hero. */
+const TOP_INSET_REM = 1.6;
 const PAD_X_REM = 4;
 
 function remPx(): number {
@@ -88,7 +90,7 @@ export function Grid({ collection, pins, active, heroArt, onBack, onLaunch, onOp
     const itemH = cellH + CAPTION_REM * size.rem + gap;
     const headerH = HEADER_REM * size.rem;
     const tops: number[] = [];
-    let y = 0;
+    let y = TOP_INSET_REM * size.rem;
     for (const r of model.rows) {
       tops.push(y);
       y += r.kind === 'header' ? (r.title ? headerH : 0) : itemH;
@@ -115,8 +117,9 @@ export function Grid({ collection, pins, active, heroArt, onBack, onLaunch, onOp
     if (anchor > 0) anchor -= 1;
     if (anchor > 0 && model.rows[anchor]?.kind === 'items' && model.rows[anchor - 1]?.kind === 'header') anchor -= 1;
     const max = Math.max(0, geometry.total - size.h + gap);
-    return Math.max(0, Math.min(max, geometry.tops[anchor] ?? 0));
-  }, [pos?.[0], model, geometry, size.h, gap]);
+    // Subtract the inset so whichever row lands at the top still has room to scale up.
+    return Math.max(0, Math.min(max, (geometry.tops[anchor] ?? 0) - TOP_INSET_REM * size.rem));
+  }, [pos?.[0], model, geometry, size.h, size.rem, gap]);
 
   const pageRows = Math.max(1, Math.floor(size.h / geometry.itemH) - 1);
 
