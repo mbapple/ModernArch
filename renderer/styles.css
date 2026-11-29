@@ -357,3 +357,88 @@ html, body, #root {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Layers (screen stack) ---------- */
+.layer { position: absolute; inset: 0; }
+.layer[hidden] { display: none; }
+
+/* ---------- Collection grid ---------- */
+.grid-screen { grid-template-rows: 30vh 1fr auto; }
+.grid-hero { padding-top: 2.5rem; }
+.grid-count { margin-left: 1rem; color: var(--fg-faint); letter-spacing: 0.08em; }
+
+.grid-body {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  padding: 0 var(--pad-x);
+}
+.grid-content {
+  position: relative;
+  transition: transform 200ms ease;
+  will-change: transform;
+}
+.grid-section {
+  position: absolute;
+  left: 0;
+  margin: 0;
+  padding-top: 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.grid-row {
+  position: absolute;
+  left: 0;
+  display: flex;
+  padding-top: 0.6rem; /* room for focus scale */
+}
+.grid-cell { flex: none; position: relative; }
+.grid-cell .tile-card { width: 100%; }
+.grid-cell .tile-card.with-fill::before {
+  content: '';
+  position: absolute;
+  inset: -10%;
+  background: var(--img) center / cover no-repeat;
+  filter: blur(1.2rem) brightness(0.55) saturate(1.2);
+}
+.grid-cell .tile-img { position: relative; }
+.grid-cell.focused .tile-card {
+  transform: scale(var(--focus-scale));
+  z-index: 2;
+  box-shadow:
+    0 0 0 var(--ring) var(--accent),
+    0 0 calc(2.2rem * var(--glow)) calc(0.3rem * var(--glow)) color-mix(in srgb, var(--accent) 45%, transparent),
+    0 1rem 2.6rem rgba(0, 0, 0, 0.65);
+}
+.grid-body .grid-cell:not(.focused) .tile-card { filter: brightness(var(--dim-others)); }
+.grid-caption {
+  padding-top: 0.55rem;
+  height: 2.4rem;
+  overflow: hidden;
+  color: var(--fg-dim);
+}
+.grid-caption .tile-title { font-size: 0.85rem; font-weight: 600; }
+.grid-cell.focused .grid-caption { color: var(--fg); position: relative; z-index: 3; height: auto; }
+.grid-cell.focused .grid-caption .tile-title { font-size: 1rem; font-weight: 700; }
+.tile-badge { display: flex; gap: 0.25rem; }
+.pin-badge { width: 1.05rem; height: 1.05rem; fill: var(--accent); filter: drop-shadow(0 0 0.3rem rgba(0, 0, 0, 0.8)); }
+
+.letter-overlay {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  min-width: 8rem;
+  padding: 1rem 2rem;
+  border-radius: 1.2rem;
+  text-align: center;
+  font-size: 5rem;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--card-hi) 92%, transparent);
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.6);
+  animation: fade-in 120ms ease both;
+}

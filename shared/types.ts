@@ -33,6 +33,8 @@ export interface GameEntry {
   stats?: PlayStats;
   /** `ma-file://` URL of the preferred thumbnail, if any. */
   thumb?: string;
+  /** Width / height of `thumb`, read from the file header (undefined if unknown). */
+  thumbAspect?: number;
   /** Secondary image for backdrops (snap/title), if any. */
   backdrop?: string;
 }

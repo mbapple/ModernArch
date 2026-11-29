@@ -4,7 +4,7 @@ import type { ThemeHero } from '../../shared/theme';
 import { useActions } from '../input/useActions';
 import { Row } from '../components/Row';
 import { Hints, type Hint } from '../components/Hints';
-import { formatLastPlayed, formatPlaytime } from '../../shared/format';
+import { Backdrop, HeroArt, HeroInfo } from '../components/Hero';
 import { clampFocus, colOf, initialFocus, moveFocus } from './homeNav';
 
 interface Props {
@@ -72,9 +72,9 @@ export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettin
 
   return (
     <div className="screen home">
-      <Backdrop tile={tile} />
-      <HeroArt tile={tile} mode={heroArt} />
-      <header className="hero">{tile && <HeroInfo tile={tile} />}</header>
+      <Backdrop subject={tile} />
+      <HeroArt subject={tile} mode={heroArt} />
+      <header className="hero">{tile && <HeroInfo subject={tile} />}</header>
       <div className="rows" ref={list}>
         {rows.map((r, i) => (
           <Row key={r.id} row={r} col={colOf(focus, rows, i)} focused={i === focus.row} />
@@ -82,63 +82,5 @@ export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettin
       </div>
       <Hints hints={hints} />
     </div>
-  );
-}
-
-function Backdrop({ tile }: { tile?: Tile }) {
-  const src = tile?.kind === 'game' ? (tile.game.backdrop ?? tile.game.thumb) : tile?.collection.icon;
-  return (
-    <div className="backdrop" aria-hidden>
-      {src && <img key={src} src={src} alt="" />}
-    </div>
-  );
-}
-
-/** Large, sharp artwork of the focused game on the right of the hero area. */
-function HeroArt({ tile, mode }: { tile?: Tile; mode: ThemeHero['art'] }) {
-  if (tile?.kind !== 'game' || mode === 'none') return null;
-  const g = tile.game;
-  const wide = mode === 'snap' && !!g.backdrop;
-  const src = wide ? g.backdrop : g.thumb;
-  if (!src) return null;
-  return (
-    <div className={`hero-art ${wide ? 'wide' : 'cover'}`} aria-hidden>
-      <img key={src} src={src} alt="" />
-    </div>
-  );
-}
-
-function HeroInfo({ tile }: { tile: Tile }) {
-  if (tile.kind === 'collection') {
-    const c = tile.collection;
-    return (
-      <>
-        <div className="hero-kicker">{c.kind === 'console' ? (c.manufacturer ?? 'Console') : 'Playlist'}</div>
-        <h1 className="hero-title">{c.displayName}</h1>
-        <div className="hero-meta">
-          {c.count} {c.count === 1 ? 'game' : 'games'}
-          {c.defaultCoreName ? ` · ${c.defaultCoreName}` : ''}
-        </div>
-      </>
-    );
-  }
-  const g = tile.game;
-  return (
-    <>
-      <div className="hero-kicker">{g.systemDisplay ?? g.playlist}</div>
-      <h1 className="hero-title">{g.title}</h1>
-      {g.subtitle && <div className="hero-subtitle">{g.subtitle}</div>}
-      <div className="hero-meta">
-        {[
-          g.stats && g.stats.seconds > 0 ? `${formatPlaytime(g.stats.seconds)} played` : undefined,
-          formatLastPlayed(g.stats?.lastPlayed),
-          g.coreName,
-        ]
-          .filter(Boolean)
-          .map((s) => (
-            <span key={s}>{s}</span>
-          ))}
-      </div>
-    </>
   );
 }

@@ -14,7 +14,8 @@ export function useActions(handler: (a: Action) => void, active = true): void {
   ref.current = handler;
   useEffect(() => {
     if (!input || !active) return;
-    input.setHandler((a) => ref.current(a));
-    return () => input.setHandler(undefined);
+    const h = (a: Action) => ref.current(a);
+    input.setHandler(h);
+    return () => input.clearHandler(h);
   }, [input, active]);
 }

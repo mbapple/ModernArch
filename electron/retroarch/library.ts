@@ -21,6 +21,7 @@ import {
 import { coreIdFromPath, loadCores, prettyCoreId, type CoreInfo } from './cores';
 import { DirIndex, findFirstThumbnail, findSystemIcon, findThumbnail } from './thumbnails';
 import { loadRuntimeLogs, runtimeKey, toPlayStats, type RuntimeEntry } from './runtime';
+import { AspectCache } from './imageSize';
 import { parseTitle } from '../../shared/titleParse';
 import type { Collection, CollectionKind, GameEntry, LibrarySnapshot, ThumbnailKind } from '../../shared/types';
 
@@ -36,6 +37,8 @@ export interface Library {
   systems: Set<string>;
   /** Cached directory listings for thumbnails/assets. */
   files: DirIndex;
+  /** Thumbnail aspect ratios read from image headers. */
+  aspects: AspectCache;
   /** Play stats keyed by content file stem. */
   runtime: Map<string, RuntimeEntry>;
   warnings: string[];
@@ -119,7 +122,7 @@ export async function loadLibrary(opts: LoadOptions): Promise<Library> {
 
   const runtime = await loadRuntimeLogs(dirs.runtimeLogs);
 
-  return { ctx, dirs, cfg, playlists, history, favorites, cores, systems, files: new DirIndex(), runtime, warnings };
+  return { ctx, dirs, cfg, playlists, history, favorites, cores, systems, files: new DirIndex(), aspects: new AspectCache(), runtime, warnings };
 }
 
 /** Libretro system names known from core info files. */
@@ -246,6 +249,7 @@ export function toGameEntry(item: PlaylistItem, index: number, c: EntryContext):
     favorite: c.favs.has(item.path),
     stats: toPlayStats(c.lib.runtime.get(runtimeKey(item.path))),
     thumb: thumb ? toUrl(thumb) : undefined,
+    thumbAspect: thumb ? c.lib.aspects.get(thumb) : undefined,
     backdrop: backdrop && backdrop !== thumb ? toUrl(backdrop) : undefined,
   };
 }

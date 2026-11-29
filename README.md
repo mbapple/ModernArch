@@ -3,7 +3,7 @@
 A console-style, controller-first frontend for RetroArch (Flatpak), packaged as an AppImage and
 built to run as a Sunshine app.
 
-> Status: M1 (read-only data layer). See [docs/PLAN.md](docs/PLAN.md).
+> Status: M3 (home rows, collection grid, pins). See [docs/PLAN.md](docs/PLAN.md).
 
 ## Install (Bazzite)
 

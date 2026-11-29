@@ -1,23 +1,34 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FrontendConfig, HomeRow, Tile } from '../shared/types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Collection, FrontendConfig, GameEntry, HomeRow, Tile } from '../shared/types';
+import { resolveTheme, themeToCssVars } from '../shared/theme';
 import { InputManager } from './input/input';
 import { InputContext } from './input/useActions';
 import { Home } from './screens/Home';
-import { resolveTheme, themeToCssVars } from '../shared/theme';
+import { Grid } from './screens/Grid';
+
+type Screen = { kind: 'grid'; collection: Collection };
 
 export function App() {
   const [config, setConfig] = useState<FrontendConfig>();
   const [rows, setRows] = useState<HomeRow[]>();
   const [error, setError] = useState<string>();
   const [toast, setToast] = useState<string>();
+  const [stack, setStack] = useState<Screen[]>([]);
   const toastTimer = useRef<number>(undefined);
 
-  const input = useMemo(() => (config ? new InputManager(config.keybinds) : null), [config]);
+  // One input manager for the app's lifetime: recreating it would forget which buttons are held
+  // (e.g. pressing Y to pin saves config, and a new manager would see Y as a fresh press).
+  const [input, setInput] = useState<InputManager | null>(null);
   useEffect(() => {
-    if (!input) return;
-    input.start();
-    return () => input.stop();
-  }, [input]);
+    if (!config || input) return;
+    const m = new InputManager(config.keybinds);
+    m.start();
+    setInput(m);
+  }, [config, input]);
+  useEffect(() => () => input?.stop(), [input]);
+  useEffect(() => {
+    if (input && config) input.setBinds(config.keybinds);
+  }, [input, config]);
 
   // Theme → CSS custom properties on <html>.
   useEffect(() => {
@@ -37,32 +48,85 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToast(undefined), 2200);
   }, []);
 
-  // Placeholders until later milestones land.
-  const onActivate = useCallback(
-    (t: Tile) => notify(t.kind === 'game' ? `Launching arrives in M4 — ${t.game.title}` : `Game grid arrives in M3 — ${t.collection.displayName}`),
+  const saveConfig = useCallback(
+    async (next: FrontendConfig) => {
+      setConfig(next); // optimistic
+      try {
+        setConfig(await window.modernarch.setConfig(next));
+      } catch (e) {
+        notify(`Could not save settings: ${(e as Error).message}`);
+      }
+    },
     [notify],
   );
-  const onOptions = useCallback(() => notify('Game options arrive in M5'), [notify]);
+
+  const togglePin = useCallback(
+    (g: GameEntry) => {
+      if (!config) return;
+      const list = config.pins[g.playlist] ?? [];
+      const pinned = list.includes(g.path);
+      const nextList = pinned ? list.filter((p) => p !== g.path) : [...list, g.path];
+      const pins = { ...config.pins };
+      if (nextList.length) pins[g.playlist] = nextList;
+      else delete pins[g.playlist];
+      void saveConfig({ ...config, pins });
+      notify(pinned ? `Unpinned ${g.title}` : `Pinned ${g.title}`);
+    },
+    [config, saveConfig, notify],
+  );
+
+  const launch = useCallback((g: GameEntry) => notify(`Launching arrives in M4 — ${g.title}`), [notify]);
+  const options = useCallback(() => notify('Game options arrive in M5'), [notify]);
+
+  const onActivate = useCallback(
+    (t: Tile) => {
+      if (t.kind === 'collection') setStack((s) => [...s, { kind: 'grid', collection: t.collection }]);
+      else launch(t.game);
+    },
+    [launch],
+  );
   const onFavorite = useCallback(() => notify('Favorites sync arrives in M5'), [notify]);
   const onSettings = useCallback(() => notify('Settings arrive in M6'), [notify]);
+  const back = useCallback(() => setStack((s) => s.slice(0, -1)), []);
 
   if (error) return <div className="fatal">{error}</div>;
-  if (!rows || !input) return <div className="loading">Loading library…</div>;
+  if (!rows || !input || !config) return <div className="loading">Loading library…</div>;
+
+  const heroArt = resolveTheme(config.theme).hero.art;
+  const top = stack[stack.length - 1];
 
   return (
     <InputContext.Provider value={input}>
-      {rows.length === 0 ? (
-        <EmptyLibrary />
-      ) : (
-        <Home
-          rows={rows}
-          active
-          onActivate={onActivate}
-          onOptions={onOptions}
-          onFavorite={onFavorite}
-          onSettings={onSettings}
-          heroArt={resolveTheme(config!.theme).hero.art}
-        />
+      {/* Home stays mounted underneath so it keeps its focus position. */}
+      <div className="layer" hidden={!!top}>
+        {rows.length === 0 ? (
+          <EmptyLibrary />
+        ) : (
+          <Home
+            rows={rows}
+            active={!top}
+            onActivate={onActivate}
+            onOptions={options}
+            onFavorite={onFavorite}
+            onSettings={onSettings}
+            heroArt={heroArt}
+          />
+        )}
+      </div>
+      {top?.kind === 'grid' && (
+        <div className="layer">
+          <Grid
+            key={top.collection.name}
+            collection={top.collection}
+            pins={config.pins[top.collection.name] ?? []}
+            active
+            heroArt={heroArt}
+            onBack={back}
+            onLaunch={launch}
+            onOptions={options}
+            onTogglePin={togglePin}
+          />
+        </div>
       )}
       {toast && <div className="toast">{toast}</div>}
     </InputContext.Provider>

@@ -39,6 +39,8 @@ export interface ThemeLayout {
   tileHeight: number;
   /** Tile height in rem for the focused row. */
   tileHeightFocused: number;
+  /** Grid cell height in rem (collection screen). */
+  gridCellHeight: number;
   /** Corner radius in rem. */
   radius: number;
   /** UI scale multiplier (1 = 1rem is 1/54 of screen height). */
@@ -72,7 +74,7 @@ const MIDNIGHT: Theme = {
   },
   focus: { scale: 1.08, ring: 0.22, glow: true, dimOthers: 0.6, inactiveRowOpacity: 0.45 },
   hero: { art: 'snap', backdropBlur: 2.5, backdropOpacity: 0.4 },
-  layout: { tileHeight: 8, tileHeightFocused: 14, radius: 0.5, uiScale: 1 },
+  layout: { tileHeight: 8, tileHeightFocused: 14, gridCellHeight: 12, radius: 0.5, uiScale: 1 },
   fontFamily: "Inter, 'Noto Sans', system-ui, sans-serif",
 };
 
@@ -154,6 +156,7 @@ export function themeToCssVars(t: Theme): Record<string, string> {
     '--backdrop-opacity': String(t.hero.backdropOpacity),
     '--tile-h': `${t.layout.tileHeight}rem`,
     '--tile-h-focused': `${t.layout.tileHeightFocused}rem`,
+    '--grid-cell-h': `${t.layout.gridCellHeight}rem`,
     '--radius': `${t.layout.radius}rem`,
     '--ui-scale': String(t.layout.uiScale),
     '--font': t.fontFamily,

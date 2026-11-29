@@ -90,6 +90,11 @@ export class InputManager {
     this.handler = h;
   }
 
+  /** Clears the handler only if `h` is still the active one (screens may swap in one commit). */
+  clearHandler(h: ActionHandler): void {
+    if (this.handler === h) this.handler = undefined;
+  }
+
   start(): void {
     window.addEventListener('keydown', this.onKey);
     const loop = () => {
