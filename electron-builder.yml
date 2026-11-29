@@ -13,6 +13,6 @@ linux:
       arch: [x64]
   category: Game
   executableName: modernarch
-  artifactName: ModernArch-${version}-x86_64.AppImage
+  artifactName: ModernArch-x86_64.AppImage
   synopsis: Controller-first frontend for RetroArch
   syncDesktopName: true

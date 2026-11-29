@@ -5,6 +5,19 @@ built to run as a Sunshine app.
 
 > Status: M1 (read-only data layer). See [docs/PLAN.md](docs/PLAN.md).
 
+## Install (Bazzite)
+
+Every push to `main` publishes a rolling **nightly** build:
+
+```bash
+mkdir -p ~/Applications
+curl -fL -o ~/Applications/ModernArch-x86_64.AppImage \
+  https://github.com/mbapple/ModernArch/releases/download/nightly/ModernArch-x86_64.AppImage
+chmod +x ~/Applications/ModernArch-x86_64.AppImage
+```
+
+Tagged versions (`v*`) are published as regular releases.
+
 ## Development
 
 ```bash
