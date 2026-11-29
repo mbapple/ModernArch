@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { ModernArchApi } from '../shared/api';
+import type { GameState } from '../shared/types';
 
 const api: ModernArchApi = {
   snapshot: () => ipcRenderer.invoke('library:snapshot'),
@@ -9,6 +10,19 @@ const api: ModernArchApi = {
   getConfig: () => ipcRenderer.invoke('config:get'),
   setConfig: (cfg) => ipcRenderer.invoke('config:set', cfg),
   quit: () => ipcRenderer.invoke('app:quit'),
+  launch: (game) => ipcRenderer.invoke('game:launch', game),
+  stopGame: () => ipcRenderer.invoke('game:stop'),
+  gameState: () => ipcRenderer.invoke('game:state'),
+  onGameState: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, s: GameState) => cb(s);
+    ipcRenderer.on('game:state', h);
+    return () => ipcRenderer.removeListener('game:state', h);
+  },
+  onLibraryChanged: (cb) => {
+    const h = () => cb();
+    ipcRenderer.on('library:changed', h);
+    return () => ipcRenderer.removeListener('library:changed', h);
+  },
 };
 
 contextBridge.exposeInMainWorld('modernarch', api);

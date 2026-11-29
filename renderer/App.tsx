@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Collection, FrontendConfig, GameEntry, HomeRow, Tile } from '../shared/types';
+import type { Collection, FrontendConfig, GameEntry, GameState, HomeRow, Tile } from '../shared/types';
+import { NowPlaying } from './screens/NowPlaying';
 import { resolveTheme, themeToCssVars } from '../shared/theme';
 import { InputManager } from './input/input';
 import { InputContext } from './input/useActions';
@@ -14,6 +15,9 @@ export function App() {
   const [error, setError] = useState<string>();
   const [toast, setToast] = useState<string>();
   const [stack, setStack] = useState<Screen[]>([]);
+  const [game, setGame] = useState<GameState>({ running: false });
+  const [libraryVersion, setLibraryVersion] = useState(0);
+  const launching = useRef(false);
   const toastTimer = useRef<number>(undefined);
 
   // One input manager for the app's lifetime: recreating it would forget which buttons are held
@@ -75,7 +79,42 @@ export function App() {
     [config, saveConfig, notify],
   );
 
-  const launch = useCallback((g: GameEntry) => notify(`Launching arrives in M4 — ${g.title}`), [notify]);
+  // Game lifecycle from the main process.
+  useEffect(() => {
+    void window.modernarch.gameState().then(setGame);
+    const offState = window.modernarch.onGameState((s) => {
+      setGame(s);
+      const exit = s.lastExit;
+      if (!s.running && exit && exit.code !== 0 && exit.signal === null && exit.durationMs < 10_000) {
+        notify(`RetroArch exited early (code ${exit.code}). Log: ${exit.logFile}`);
+      }
+    });
+    const offLib = window.modernarch.onLibraryChanged(() => {
+      setLibraryVersion((v) => v + 1);
+      window.modernarch.home().then(setRows, () => {});
+    });
+    return () => {
+      offState();
+      offLib();
+    };
+  }, [notify]);
+
+  const launch = useCallback(
+    async (g: GameEntry) => {
+      if (launching.current) return;
+      launching.current = true;
+      try {
+        const r = await window.modernarch.launch(g);
+        if (!r.ok) notify(r.error);
+        else if (r.coreSource === 'compatible' && r.coreName) notify(`No core set — using ${r.coreName}`);
+      } catch (e) {
+        notify((e as Error).message);
+      } finally {
+        launching.current = false;
+      }
+    },
+    [notify],
+  );
   const options = useCallback(() => notify('Game options arrive in M5'), [notify]);
 
   const onActivate = useCallback(
@@ -98,13 +137,14 @@ export function App() {
   return (
     <InputContext.Provider value={input}>
       {/* Home stays mounted underneath so it keeps its focus position. */}
-      <div className="layer" hidden={!!top}>
+      {/* While a game runs, everything underneath is hidden so it costs nothing to render. */}
+      <div className="layer" hidden={!!top || game.running}>
         {rows.length === 0 ? (
           <EmptyLibrary />
         ) : (
           <Home
             rows={rows}
-            active={!top}
+            active={!top && !game.running}
             onActivate={onActivate}
             onOptions={options}
             onFavorite={onFavorite}
@@ -114,18 +154,24 @@ export function App() {
         )}
       </div>
       {top?.kind === 'grid' && (
-        <div className="layer">
+        <div className="layer" hidden={game.running}>
           <Grid
             key={top.collection.name}
             collection={top.collection}
             pins={config.pins[top.collection.name] ?? []}
-            active
+            libraryVersion={libraryVersion}
+            active={!game.running}
             heroArt={heroArt}
             onBack={back}
             onLaunch={launch}
             onOptions={options}
             onTogglePin={togglePin}
           />
+        </div>
+      )}
+      {game.running && (
+        <div className="layer">
+          <NowPlaying state={game} onStop={() => void window.modernarch.stopGame()} />
         </div>
       )}
       {toast && <div className="toast">{toast}</div>}

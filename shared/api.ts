@@ -1,4 +1,4 @@
-import type { FrontendConfig, GameEntry, HomeRow, LibrarySnapshot } from './types';
+import type { FrontendConfig, GameEntry, GameState, HomeRow, LaunchResult, LibrarySnapshot } from './types';
 
 /** API exposed to the renderer as `window.modernarch`. */
 export interface ModernArchApi {
@@ -9,6 +9,12 @@ export interface ModernArchApi {
   getConfig(): Promise<FrontendConfig>;
   setConfig(cfg: FrontendConfig): Promise<FrontendConfig>;
   quit(): Promise<void>;
+  launch(game: GameEntry): Promise<LaunchResult>;
+  stopGame(): Promise<void>;
+  gameState(): Promise<GameState>;
+  /** Subscribe; returns an unsubscribe function. */
+  onGameState(cb: (s: GameState) => void): () => void;
+  onLibraryChanged(cb: () => void): () => void;
 }
 
 declare global {

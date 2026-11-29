@@ -64,6 +64,7 @@ export function defaultConfig(): FrontendConfig {
     kindOverrides: {},
     pins: {},
     theme: structuredClone(DEFAULT_THEME_CONFIG),
+    launch: { appendConfig: {} },
   };
 }
 
@@ -96,5 +97,11 @@ export function normalizeConfig(raw: unknown): FrontendConfig {
     kindOverrides: isObj(raw.kindOverrides) ? (raw.kindOverrides as FrontendConfig['kindOverrides']) : {},
     pins: isObj(raw.pins) ? (raw.pins as FrontendConfig['pins']) : {},
     theme: normalizeThemeConfig(raw.theme),
+    launch: {
+      appendConfig:
+        isObj(raw.launch) && isObj(raw.launch.appendConfig)
+          ? Object.fromEntries(Object.entries(raw.launch.appendConfig).filter(([, v]) => typeof v === 'string')) as Record<string, string>
+          : {},
+    },
   };
 }

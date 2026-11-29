@@ -15,6 +15,8 @@ import { Hints, type Hint } from '../components/Hints';
 interface Props {
   collection: Collection;
   pins: string[];
+  /** Bumped when RetroArch data changed (e.g. after a game); triggers a refetch. */
+  libraryVersion: number;
   active: boolean;
   heroArt: ThemeHero['art'];
   onBack: () => void;
@@ -52,7 +54,7 @@ function cssRem(name: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-export function Grid({ collection, pins, active, heroArt, onBack, onLaunch, onOptions, onTogglePin }: Props) {
+export function Grid({ collection, pins, libraryVersion, active, heroArt, onBack, onLaunch, onOptions, onTogglePin }: Props) {
   const [games, setGames] = useState<GameEntry[]>();
   const [focused, setFocused] = useState<string>();
   const [letter, setLetter] = useState<string>();
@@ -66,7 +68,7 @@ export function Grid({ collection, pins, active, heroArt, onBack, onLaunch, onOp
     return () => {
       alive = false;
     };
-  }, [collection.name]);
+  }, [collection.name, libraryVersion]);
 
   useLayoutEffect(() => {
     const el = body.current;

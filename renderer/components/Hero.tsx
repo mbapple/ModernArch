@@ -10,7 +10,7 @@ export function Backdrop({ subject }: { subject: HeroSubject }) {
     subject?.kind === 'game' ? (subject.game.backdrop ?? subject.game.thumb) : subject?.collection.icon;
   return (
     <div className="backdrop" aria-hidden>
-      {src && <img key={src} src={src} alt="" />}
+      {src && <img key={src} src={src} alt="" onError={hideBroken} />}
     </div>
   );
 }
@@ -24,7 +24,7 @@ export function HeroArt({ subject, mode }: { subject: HeroSubject; mode: ThemeHe
   if (!src) return null;
   return (
     <div className={`hero-art ${wide ? 'wide' : 'cover'}`} aria-hidden>
-      <img key={src} src={src} alt="" />
+      <img key={src} src={src} alt="" onError={hideBroken} />
     </div>
   );
 }
@@ -69,4 +69,9 @@ export function HeroInfo({ subject, kicker }: { subject: NonNullable<HeroSubject
       <GameMeta game={g} />
     </>
   );
+}
+
+/** Missing/corrupt art should vanish, not show a broken-image icon. */
+export function hideBroken(e: React.SyntheticEvent<HTMLImageElement>): void {
+  e.currentTarget.style.display = 'none';
 }

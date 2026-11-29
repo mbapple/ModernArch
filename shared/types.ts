@@ -63,6 +63,27 @@ export interface LibrarySnapshot {
   warnings: string[];
 }
 
+// ---------- Games ----------
+
+export interface GameExit {
+  game?: GameEntry;
+  code: number | null;
+  signal: string | null;
+  durationMs: number;
+  logFile: string;
+}
+
+export interface GameState {
+  running: boolean;
+  game?: GameEntry;
+  startedAt?: number;
+  lastExit?: GameExit;
+}
+
+export type LaunchResult =
+  | { ok: true; coreName?: string; coreSource?: 'associated' | 'installed-by-id' | 'compatible' }
+  | { ok: false; error: string };
+
 // ---------- Home rows ----------
 
 export type RowType = 'recent' | 'favorites' | 'consoles' | 'playlists' | 'playlist';
@@ -118,4 +139,13 @@ export interface FrontendConfig {
   /** Per-playlist pinned content paths (frontend only). */
   pins: Record<string, string[]>;
   theme: ThemeConfig;
+  launch: LaunchConfig;
+}
+
+export interface LaunchConfig {
+  /**
+   * retroarch.cfg keys applied only for launches from ModernArch (via --appendconfig). Empty by
+   * default. Note: with config_save_on_exit, RetroArch may persist these into retroarch.cfg.
+   */
+  appendConfig: Record<string, string>;
 }

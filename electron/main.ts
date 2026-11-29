@@ -7,15 +7,30 @@ import { buildHomeRows } from './home';
 import { handleFileProtocol, registerSchemePrivileges, toFileUrl } from './protocol';
 import { normalizeConfig } from '../shared/config';
 import type { FrontendConfig, GameEntry, HomeRow, LibrarySnapshot } from '../shared/types';
+import { GameController } from './game';
+import { log } from './log';
+import { ensureDisplayEnv } from './displayEnv';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 
+ensureDisplayEnv();
 registerSchemePrivileges();
 // Headless screenshot runs have no GPU; offscreen software rendering needs this.
 if (process.env.MODERNARCH_SCREENSHOT) app.disableHardwareAcceleration();
 
 let config: FrontendConfig;
 let lib: Library | undefined;
+let mainWindow: BrowserWindow | undefined;
+
+const game = new GameController({
+  library: () => library(),
+  appendConfig: () => config.launch.appendConfig,
+  window: () => mainWindow,
+  onLibraryChanged: () => {
+    lib = undefined; // history + runtime logs changed
+    mainWindow?.webContents.send('library:changed');
+  },
+});
 
 const raRoot = () => process.env.MODERNARCH_RA_ROOT || config.retroarchRoot || defaultRetroArchRoot();
 
@@ -112,6 +127,9 @@ ipcMain.handle('config:set', async (_e, next: unknown): Promise<FrontendConfig> 
   return config;
 });
 ipcMain.handle('app:quit', () => app.quit());
+ipcMain.handle('game:launch', (_e, g: GameEntry) => game.launch(g));
+ipcMain.handle('game:stop', () => game.stop());
+ipcMain.handle('game:state', () => game.getState());
 
 app.whenReady().then(async () => {
   config = await loadConfig();
@@ -119,7 +137,8 @@ app.whenReady().then(async () => {
     const d = lib?.dirs;
     return d ? [d.thumbnails, d.assets] : [];
   });
-  createWindow();
+  log(`start: ModernArch ${app.getVersion()} | RetroArch root ${raRoot()}`);
+  mainWindow = createWindow();
 });
 
 app.on('window-all-closed', () => app.quit());
