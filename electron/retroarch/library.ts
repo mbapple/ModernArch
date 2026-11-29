@@ -66,10 +66,9 @@ export async function loadLibrary(opts: LoadOptions): Promise<Library> {
   } catch {
     warnings.push(`Playlist directory not readable: ${dirs.playlists}`);
   }
-  // History/favorites may live in the playlist dir or at the root depending on version/settings.
-  const specialPath = async (name: string) => {
-    for (const dir of [dirs.playlists, opts.root]) {
-      const p = path.join(dir, name);
+  // History/favorites location depends on RetroArch version and settings; first existing wins.
+  const specialPath = async (candidates: string[]) => {
+    for (const p of candidates) {
       const t = await readText(p);
       if (t !== undefined) return { p, t };
     }
@@ -86,11 +85,11 @@ export async function loadLibrary(opts: LoadOptions): Promise<Library> {
       warnings.push(`Could not parse ${f}: ${(e as Error).message}`);
     }
   }
-  for (const [name, set] of [
-    [HISTORY_FILE, (p: Playlist) => (history = p)],
-    [FAVORITES_FILE, (p: Playlist) => (favorites = p)],
+  for (const [name, candidates, set] of [
+    [HISTORY_FILE, dirs.historyFiles, (p: Playlist) => (history = p)],
+    [FAVORITES_FILE, dirs.favoritesFiles, (p: Playlist) => (favorites = p)],
   ] as const) {
-    const found = await specialPath(name);
+    const found = await specialPath(candidates);
     if (!found) continue;
     try {
       set(parsePlaylist(found.p, found.t));

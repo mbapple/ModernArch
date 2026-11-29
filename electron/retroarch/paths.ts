@@ -79,6 +79,34 @@ export interface RetroArchDirs {
   system: string;
   /** Per-core/per-game override .cfg/.opt files. */
   overrides: string;
+  /** Candidate locations for content_history.lpl, most specific first. */
+  historyFiles: string[];
+  /** Candidate locations for content_favorites.lpl, most specific first. */
+  favoritesFiles: string[];
+}
+
+/**
+ * RetroArch ≥ 1.16 stores history/favorites at `content_<kind>_path` (by default
+ * `playlists/builtin/`), or in `content_<kind>_directory` when that is set. Older versions put
+ * them in the playlist directory or the config root.
+ */
+function specialPlaylistCandidates(
+  cfg: RetroArchCfg | undefined,
+  ctx: ResolveContext,
+  kind: 'history' | 'favorites',
+  playlistsDir: string,
+): string[] {
+  const file = `content_${kind}.lpl`;
+  const dir = toHostPath(cfg?.get(`content_${kind}_directory`), ctx);
+  const explicit = toHostPath(cfg?.get(`content_${kind}_path`), ctx);
+  const list = [
+    ...(dir ? [path.join(dir, file)] : []),
+    ...(explicit ? [explicit] : []),
+    path.join(playlistsDir, 'builtin', file),
+    path.join(playlistsDir, file),
+    path.join(ctx.root, file),
+  ];
+  return list.filter((v, i) => list.indexOf(v) === i);
 }
 
 export function resolveDirs(cfg: RetroArchCfg | undefined, ctx: ResolveContext): RetroArchDirs {
@@ -91,10 +119,13 @@ export function resolveDirs(cfg: RetroArchCfg | undefined, ctx: ResolveContext):
     path.join(ctx.root, 'info'),
     ...ctx.appDirs.map((d) => path.join(d, 'share/libretro/info')),
   ].filter((v, i, a) => a.indexOf(v) === i);
+  const playlists = r('playlist_directory', path.join(ctx.root, 'playlists'));
   return {
     root: ctx.root,
     cfgFile: path.join(ctx.root, 'retroarch.cfg'),
-    playlists: r('playlist_directory', path.join(ctx.root, 'playlists')),
+    playlists,
+    historyFiles: specialPlaylistCandidates(cfg, ctx, 'history', playlists),
+    favoritesFiles: specialPlaylistCandidates(cfg, ctx, 'favorites', playlists),
     thumbnails: r('thumbnails_directory', path.join(ctx.root, 'thumbnails')),
     cores,
     coreInfo,
