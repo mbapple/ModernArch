@@ -64,7 +64,7 @@ export function defaultConfig(): FrontendConfig {
     kindOverrides: {},
     pins: {},
     theme: structuredClone(DEFAULT_THEME_CONFIG),
-    launch: { appendConfig: {} },
+    launch: { appendConfig: {}, ensureQuitOnClose: true },
   };
 }
 
@@ -102,6 +102,7 @@ export function normalizeConfig(raw: unknown): FrontendConfig {
         isObj(raw.launch) && isObj(raw.launch.appendConfig)
           ? Object.fromEntries(Object.entries(raw.launch.appendConfig).filter(([, v]) => typeof v === 'string')) as Record<string, string>
           : {},
+      ensureQuitOnClose: isObj(raw.launch) && typeof raw.launch.ensureQuitOnClose === 'boolean' ? raw.launch.ensureQuitOnClose : true,
     },
   };
 }

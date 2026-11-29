@@ -8,6 +8,9 @@ import { handleFileProtocol, registerSchemePrivileges, toFileUrl } from './proto
 import { normalizeConfig } from '../shared/config';
 import type { FrontendConfig, GameEntry, HomeRow, LibrarySnapshot } from '../shared/types';
 import { GameController } from './game';
+import { RetroArchWriter } from './retroarch/writer';
+import { retroArchInstanceRunning } from './retroarch/launcher';
+import { stateDir } from './store/frontendConfig';
 import { log } from './log';
 import { ensureDisplayEnv } from './displayEnv';
 
@@ -22,9 +25,15 @@ let config: FrontendConfig;
 let lib: Library | undefined;
 let mainWindow: BrowserWindow | undefined;
 
-const game = new GameController({
+const game: GameController = new GameController({
   library: () => library(),
   appendConfig: () => config.launch.appendConfig,
+  ensureQuitOnClose: () => config.launch.ensureQuitOnClose,
+  writer: new RetroArchWriter({
+    stateDir: stateDir(),
+    // Our own child, or a RetroArch the user opened separately.
+    isRetroArchRunning: () => game?.isRunning() || retroArchInstanceRunning(),
+  }),
   window: () => mainWindow,
   onLibraryChanged: () => {
     lib = undefined; // history + runtime logs changed

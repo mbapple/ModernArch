@@ -81,7 +81,7 @@ export interface GameState {
 }
 
 export type LaunchResult =
-  | { ok: true; coreName?: string; coreSource?: 'associated' | 'installed-by-id' | 'compatible' }
+  | { ok: true; coreName?: string; coreSource?: 'associated' | 'installed-by-id' | 'compatible'; notes?: string[] }
   | { ok: false; error: string };
 
 // ---------- Home rows ----------
@@ -148,4 +148,9 @@ export interface LaunchConfig {
    * default. Note: with config_save_on_exit, RetroArch may persist these into retroarch.cfg.
    */
   appendConfig: Record<string, string>;
+  /**
+   * Before launching, make sure retroarch.cfg has quit_on_close_content set to "CLI" so closing a
+   * game returns to ModernArch instead of RetroArch's menu (written + logged by the writer).
+   */
+  ensureQuitOnClose: boolean;
 }

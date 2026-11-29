@@ -106,6 +106,7 @@ export function App() {
       try {
         const r = await window.modernarch.launch(g);
         if (!r.ok) notify(r.error);
+        else if (r.notes?.length) notify(r.notes.join(' · '));
         else if (r.coreSource === 'compatible' && r.coreName) notify(`No core set — using ${r.coreName}`);
       } catch (e) {
         notify((e as Error).message);

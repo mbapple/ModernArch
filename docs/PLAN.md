@@ -84,7 +84,8 @@ All writes go through **one module, `writer`**, which:
    `{ts, file, kind: "cfg"|"playlist", key|entry, old, new, reason}`
 5. A **Change Log screen** in Settings lists entries and offers *Revert* (from backup).
 
-Files we may write: `retroarch.cfg`, `playlists/*.lpl` (core association, default core),
+Implemented in `electron/retroarch/writer.ts` (pulled forward from M5 for the launch
+prerequisite `quit_on_close_content = "2"`). Files we may write: `retroarch.cfg`, `playlists/*.lpl` (core association, default core),
 `content_favorites.lpl` (favorite toggle), and — later — per-core/per-game override `.cfg`/`.opt`.
 
 ## 4. UI / UX

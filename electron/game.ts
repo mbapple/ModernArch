@@ -10,6 +10,7 @@ import {
   contentFile,
   formatAppendConfig,
   insideFlatpak,
+  launchPrerequisites,
   resolveCore,
   sanitizeEnv,
   spawnGame,
@@ -17,11 +18,15 @@ import {
 } from './retroarch/launcher';
 import { FLATPAK_ID } from './retroarch/paths';
 import { log, stateDir } from './log';
+import { RetroArchCfg } from './retroarch/cfg';
+import type { RetroArchWriter } from './retroarch/writer';
 import type { GameEntry, GameState, LaunchResult } from '../shared/types';
 
 export interface GameControllerDeps {
   library: () => Promise<Library>;
   appendConfig: () => Record<string, string>;
+  ensureQuitOnClose: () => boolean;
+  writer: RetroArchWriter;
   window: () => BrowserWindow | undefined;
   /** Called after RetroArch exits (history/runtime logs changed). */
   onLibraryChanged: () => void;
@@ -57,6 +62,27 @@ export class GameController {
     const core = resolveCore({ path: game.path, corePath: game.corePath, system: game.system }, lib.cores);
     if (!core.ok) return { ok: false, error: core.reason };
 
+    // Settings RetroArch needs for a clean round trip (written to retroarch.cfg + change log).
+    const notes: string[] = [];
+    try {
+      const text = fs.existsSync(lib.dirs.cfgFile) ? fs.readFileSync(lib.dirs.cfgFile, 'utf8') : '';
+      const need = launchPrerequisites(RetroArchCfg.parse(text).toObject(), { quitOnClose: this.deps.ensureQuitOnClose() });
+      if (Object.keys(need).length) {
+        const changed = this.deps.writer.updateCfg(
+          lib.dirs.cfgFile,
+          need,
+          'Return to ModernArch when a game is closed (Quit on Close Content = CLI; RetroArch on its own is unaffected)',
+        );
+        for (const c of changed) {
+          log(`retroarch.cfg: ${c.key} ${c.old ?? '(unset)'} -> ${c.new}`);
+          notes.push(`RetroArch setting changed: ${c.key} = "${c.new}" (logged)`);
+        }
+      }
+    } catch (e) {
+      log(`could not apply launch prerequisites: ${(e as Error).message}`);
+      notes.push(`Could not update RetroArch settings: ${(e as Error).message}`);
+    }
+
     // Optional per-launch overrides. Written to RetroArch's Flatpak cache dir, which the sandbox can
     // always read, and never into retroarch.cfg itself.
     let appendConfig: string | undefined;
@@ -83,7 +109,7 @@ export class GameController {
       game: { ...game, coreName: core.core?.displayName ?? game.coreName },
       startedAt: run.startedAt,
     });
-    return { ok: true, coreName: core.core?.displayName, coreSource: core.source };
+    return { ok: true, coreName: core.core?.displayName, coreSource: core.source, notes };
   }
 
   private exited(code: number | null, signal: NodeJS.Signals | null, durationMs: number, logFile: string): void {

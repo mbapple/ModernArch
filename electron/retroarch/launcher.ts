@@ -6,7 +6,7 @@
  * window on the same display, and when it exits the compositor hands focus back to us. One
  * process tree for the whole session → Sunshine keeps one stream open from menu to game and back.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -163,4 +163,28 @@ export function spawnGame(o: SpawnOptions): RunningGame {
   child.on('exit', finish);
   child.on('error', () => finish(127, null)); // e.g. flatpak not found
   return { child, startedAt };
+}
+
+/**
+ * retroarch.cfg settings ModernArch needs for a good round trip, given current values.
+ * `quit_on_close_content`: 0 = off (Close Content drops into RetroArch's menu), 1 = always,
+ * 2 = only for content started from the command line — i.e. our launches; RetroArch used on its
+ * own is unaffected.
+ */
+export function launchPrerequisites(current: Record<string, string | undefined>, opts: { quitOnClose: boolean }): Record<string, string> {
+  const need: Record<string, string> = {};
+  if (opts.quitOnClose) {
+    const v = current.quit_on_close_content;
+    if (v !== '1' && v !== '2') need.quit_on_close_content = '2';
+  }
+  return need;
+}
+
+/** Is a RetroArch Flatpak instance running (ours or one the user opened)? */
+export function retroArchInstanceRunning(sandboxed = insideFlatpak()): boolean {
+  const args = ['ps', '--columns=application'];
+  const r = sandboxed
+    ? spawnSync('flatpak-spawn', ['--host', 'flatpak', ...args], { encoding: 'utf8', timeout: 3000 })
+    : spawnSync('flatpak', args, { encoding: 'utf8', timeout: 3000 });
+  return r.status === 0 && r.stdout.split('\n').some((l) => l.trim() === FLATPAK_ID);
 }

@@ -60,5 +60,14 @@ Use the full path (`/var/home/...` on Bazzite) — Sunshine does not expand `~`.
   Per-launch overrides can be set in `config.json` → `launch.appendConfig` (passed with
   `--appendconfig`); be aware that with `config_save_on_exit = "true"` RetroArch may save them into
   `retroarch.cfg` on exit.
+- **Closing a game returns to ModernArch.** RetroArch's *Quit on Close Content* must be on for
+  that; otherwise *Close Content* drops into RetroArch's own menu. Before each launch ModernArch
+  makes sure `quit_on_close_content` is `"2"` (*CLI*: applies only to games started from the
+  command line, i.e. from ModernArch — RetroArch opened on its own behaves as before). The change
+  is backed up and logged like every other write (`config.json` → `launch.ensureQuitOnClose: false`
+  turns this off).
+- **Changes to RetroArch files** are logged to `~/.local/state/modernarch/retroarch-changes.log`
+  (one JSON line per key: time, file, old, new, reason, backup) with backups in
+  `~/.local/state/modernarch/backups/`.
 - **Logs.** `~/.local/state/modernarch/modernarch.log` (launch commands, exit codes) and
   `~/.local/state/modernarch/retroarch-last.log` (RetroArch output of the last game).

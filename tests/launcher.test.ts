@@ -118,12 +118,20 @@ describe('GameController (fake flatpak on PATH)', () => {
     process.env.XDG_STATE_HOME = path.join(tmp, 'state');
     try {
       const { GameController } = await import('../electron/game');
-      const lib = await loadLibrary({ root: RA_ROOT, home: HOME, appDirs: [APP_FILES] });
+      const { RetroArchWriter } = await import('../electron/retroarch/writer');
+      // Launching may write retroarch.cfg: work on a copy, never the committed fixtures.
+      const home = path.join(tmp, 'home');
+      fs.cpSync(HOME, home, { recursive: true });
+      const root = path.join(home, path.relative(HOME, RA_ROOT));
+      const lib = await loadLibrary({ root, home, appDirs: [APP_FILES] });
+      const writer = new RetroArchWriter({ stateDir: path.join(tmp, 'state/modernarch'), isRetroArchRunning: () => false });
       const states: GameState[] = [];
       let changed = 0;
       const ctl = new GameController({
         library: async () => lib,
         appendConfig: () => ({}),
+        ensureQuitOnClose: () => true,
+        writer,
         window: () => ({ webContents: { send: (_c: string, s: GameState) => states.push(s) }, isDestroyed: () => true }) as never,
         onLibraryChanged: () => changed++,
       });
@@ -133,7 +141,9 @@ describe('GameController (fake flatpak on PATH)', () => {
         corePath: 'DETECT', index: 0, favorite: false,
       };
       const r = await ctl.launch(game);
-      expect(r).toMatchObject({ ok: true, coreSource: 'compatible' });
+      expect(r).toMatchObject({ ok: true, coreSource: 'compatible', notes: ['RetroArch setting changed: quit_on_close_content = "2" (logged)'] });
+      expect(fs.readFileSync(path.join(root, 'retroarch.cfg'), 'utf8')).toMatch(/\nquit_on_close_content = "2"\n$/);
+      expect(writer.readLog()[0]).toMatchObject({ key: 'quit_on_close_content', old: null, new: '2' });
       expect(ctl.isRunning()).toBe(true);
       expect(await ctl.launch(game)).toEqual({ ok: false, error: 'A game is already running' });
       await new Promise((res) => setTimeout(res, 800));
@@ -142,7 +152,7 @@ describe('GameController (fake flatpak on PATH)', () => {
       expect(states[1]!.lastExit).toMatchObject({ code: 0 });
       expect(changed).toBe(1);
       const args = fs.readFileSync(argsFile, 'utf8').trim().split('\n');
-      expect(args).toEqual(['run', 'org.libretro.RetroArch', '-L', path.join(RA_ROOT, 'cores/snes9x_libretro.so'), content]);
+      expect(args).toEqual(['run', 'org.libretro.RetroArch', '-L', path.join(root, 'cores/snes9x_libretro.so'), content]);
       expect(fs.readFileSync(path.join(tmp, 'state/modernarch/modernarch.log'), 'utf8')).toMatch(/launch: Super Mario World[\s\S]*exit: Super Mario World \| code=0/);
     } finally {
       process.env.PATH = oldPath;
@@ -157,6 +167,8 @@ describe('GameController (fake flatpak on PATH)', () => {
     const lib = await loadLibrary({ root: RA_ROOT, home: HOME, appDirs: [APP_FILES] });
     const ctl = new GameController({
       library: async () => lib, appendConfig: () => ({}), window: () => undefined, onLibraryChanged: () => {},
+      ensureQuitOnClose: () => true,
+      writer: { updateCfg: () => { throw new Error('must not write'); } } as never,
     });
     const r = await ctl.launch({ path: '/nope/x.sfc', label: 'x', title: 'x', subtitle: '', playlist: 'p', index: 0, favorite: false });
     expect(r).toEqual({ ok: false, error: 'Game file not found: /nope/x.sfc' });
