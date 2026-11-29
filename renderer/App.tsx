@@ -3,6 +3,7 @@ import type { FrontendConfig, HomeRow, Tile } from '../shared/types';
 import { InputManager } from './input/input';
 import { InputContext } from './input/useActions';
 import { Home } from './screens/Home';
+import { resolveTheme, themeToCssVars } from '../shared/theme';
 
 export function App() {
   const [config, setConfig] = useState<FrontendConfig>();
@@ -17,6 +18,13 @@ export function App() {
     input.start();
     return () => input.stop();
   }, [input]);
+
+  // Theme → CSS custom properties on <html>.
+  useEffect(() => {
+    if (!config) return;
+    const vars = themeToCssVars(resolveTheme(config.theme));
+    for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+  }, [config]);
 
   useEffect(() => {
     window.modernarch.getConfig().then(setConfig, (e: Error) => setError(e.message));
@@ -53,6 +61,7 @@ export function App() {
           onOptions={onOptions}
           onFavorite={onFavorite}
           onSettings={onSettings}
+          heroArt={resolveTheme(config!.theme).hero.art}
         />
       )}
       {toast && <div className="toast">{toast}</div>}

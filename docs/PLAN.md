@@ -66,6 +66,10 @@ electron-builder.yml, package.json, tsconfig*.json, vite.config.ts
 - **Thumbnails**: `thumbnails/<playlist>/Named_{Boxarts,Snaps,Titles,Logos}/<label>.png` with
   libretro's character substitution (`&*/:\`<>?\|"` → `_`), fallback to `db_name` folder, then a
   generated placeholder (title + console icon from RetroArch assets).
+- **Play time**: RetroArch runtime logs (`.lrtl`, in `runtime_log_directory` or
+  `playlists/logs/[<core>/]`) give play time, last played and play count. RetroArch writes them
+  itself on every run (including ours), so we read them, sum across cores, and reload after a
+  game exits. Shown in the hero; usable for sorting/rows later.
 - **File watching**: reload playlists/cfg when RetroArch (or anything else) changes them.
 
 ### 3.2 Writing (and the change log)
@@ -135,6 +139,15 @@ against a corpus of No-Intro/Redump-style names.
   quit/menu combo, history size, …) plus an **Advanced** raw key/value editor. All logged.
 - **Change Log** viewer with revert.
 
+### 4.8 Theme framework
+`shared/theme.ts`: a theme is a **preset** (Midnight, OLED Black, Ember, Arcade) plus
+**deep-partial overrides**, stored in `config.json` → `theme`. It resolves to CSS custom
+properties on `<html>`; the stylesheet reads only those variables. Knobs: colours (bg, fg,
+accent, cards, favourite), focus (scale, ring width, glow, dimming of neighbours, inactive-row
+opacity), hero (art: snap/boxart/none, backdrop blur/opacity), layout (tile heights, radius, UI
+scale) and font. M7 adds the in-app editor with live preview; adding a knob = one field in
+`Theme` + one CSS variable.
+
 ## 5. Launching & Sunshine
 
 - Launch: `flatpak run org.libretro.RetroArch -L <core.so> <content> --appendconfig <tmp.cfg>`
@@ -172,7 +185,7 @@ Logs: `~/.local/state/modernarch/` (app log, change log, backups).
 | M4 | Launcher, Sunshine behavior, "Now playing" / return | Stream test on your setup |
 | M5 | `writer` + change log + backups; favorites sync; core association | Tests + log inspection |
 | M6 | Settings: frontend (rows, keybinds…), RetroArch curated + advanced, change-log viewer | — |
-| M7 | Polish: transitions, sounds (optional), placeholders, docs, release build script | — |
+| M7 | Polish: theme editor (presets + per-knob overrides, see §4.8), transitions, sounds (optional), placeholders, docs, release build script | — |
 
 ## 8. Risks
 

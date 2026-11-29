@@ -1,3 +1,4 @@
+import { DEFAULT_THEME_CONFIG, normalizeThemeConfig } from './theme';
 import type { FrontendConfig, Keybinds, RowConfig, RowType } from './types';
 
 export const DEFAULT_ROW_TITLES: Record<RowType, string> = {
@@ -62,6 +63,7 @@ export function defaultConfig(): FrontendConfig {
     keybinds: structuredClone(DEFAULT_KEYBINDS),
     kindOverrides: {},
     pins: {},
+    theme: structuredClone(DEFAULT_THEME_CONFIG),
   };
 }
 
@@ -93,5 +95,6 @@ export function normalizeConfig(raw: unknown): FrontendConfig {
     },
     kindOverrides: isObj(raw.kindOverrides) ? (raw.kindOverrides as FrontendConfig['kindOverrides']) : {},
     pins: isObj(raw.pins) ? (raw.pins as FrontendConfig['pins']) : {},
+    theme: normalizeThemeConfig(raw.theme),
   };
 }

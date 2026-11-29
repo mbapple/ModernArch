@@ -1,6 +1,15 @@
 /** Data shapes shared between the main process and the renderer (over IPC). */
+import type { ThemeConfig } from './theme';
 
 export type ThumbnailKind = 'boxart' | 'snap' | 'title' | 'logo';
+
+export interface PlayStats {
+  /** Total play time across cores, in seconds. */
+  seconds: number;
+  /** RetroArch local time "YYYY-MM-DD HH:MM:SS". */
+  lastPlayed?: string;
+  playCount: number;
+}
 
 export interface GameEntry {
   /** Content path — the game's identity. */
@@ -20,6 +29,8 @@ export interface GameEntry {
   /** Index of the entry inside its playlist file. */
   index: number;
   favorite: boolean;
+  /** From RetroArch runtime logs, if any. */
+  stats?: PlayStats;
   /** `ma-file://` URL of the preferred thumbnail, if any. */
   thumb?: string;
   /** Secondary image for backdrops (snap/title), if any. */
@@ -104,4 +115,5 @@ export interface FrontendConfig {
   kindOverrides: Record<string, CollectionKind>;
   /** Per-playlist pinned content paths (frontend only). */
   pins: Record<string, string[]>;
+  theme: ThemeConfig;
 }

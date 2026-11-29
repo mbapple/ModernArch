@@ -81,6 +81,8 @@ export interface RetroArchDirs {
   overrides: string;
   /** Candidate locations for content_history.lpl, most specific first. */
   historyFiles: string[];
+  /** Runtime logs (.lrtl) root: runtime_log_directory or <playlists>/logs. */
+  runtimeLogs: string;
   /** Candidate locations for content_favorites.lpl, most specific first. */
   favoritesFiles: string[];
 }
@@ -125,6 +127,7 @@ export function resolveDirs(cfg: RetroArchCfg | undefined, ctx: ResolveContext):
     cfgFile: path.join(ctx.root, 'retroarch.cfg'),
     playlists,
     historyFiles: specialPlaylistCandidates(cfg, ctx, 'history', playlists),
+    runtimeLogs: r('runtime_log_directory', path.join(playlists, 'logs')),
     favoritesFiles: specialPlaylistCandidates(cfg, ctx, 'favorites', playlists),
     thumbnails: r('thumbnails_directory', path.join(ctx.root, 'thumbnails')),
     cores,

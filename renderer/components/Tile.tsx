@@ -5,7 +5,9 @@ import type { Tile as TileData } from '../../shared/types';
 export const MIN_ASPECT = 0.5;
 export const MAX_ASPECT = 2.0;
 const DEFAULT_GAME_ASPECT = 0.75;
-const COLLECTION_ASPECT = 1.5;
+const COLLECTION_ASPECT = 1.3;
+/** Collections are drawn shorter than game art so a focused console row doesn't dominate. */
+const COLLECTION_HEIGHT = 0.75;
 
 export const clampAspect = (a: number) => Math.max(MIN_ASPECT, Math.min(MAX_ASPECT, a));
 
@@ -44,7 +46,8 @@ export const Tile = memo(function Tile({ tile, focused, height }: Props) {
   });
   const [broken, setBroken] = useState(false);
 
-  const style = { height, width: `calc(${height} * ${clampAspect(aspect)})` };
+  const h = tile.kind === 'collection' ? `calc(${height} * ${COLLECTION_HEIGHT})` : height;
+  const style = { height: h, width: `calc(${h} * ${clampAspect(aspect)})` };
   const cls = `tile ${tile.kind} ${focused ? 'focused' : ''}`;
 
   if (tile.kind === 'collection') {

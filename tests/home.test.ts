@@ -119,3 +119,47 @@ describe('fuzzy system names', async () => {
     expect(fuzzySystem('Mario', systems)).toBeUndefined();
   });
 });
+
+describe('play stats', async () => {
+  const rt = await import('../electron/retroarch/runtime');
+  const fmt = await import('../shared/format');
+  it('parses lrtl files and keys by content stem', () => {
+    expect(rt.parseRuntime('1:38:15')).toBe(5895);
+    expect(rt.parseRuntime('120:00:01')).toBe(432001);
+    expect(rt.parseRuntime('bad')).toBe(0);
+    expect(rt.runtimeKey('/r/zelda.zip#Legend of Zelda, The (USA).sfc')).toBe('Legend of Zelda, The (USA)');
+    expect(rt.parseLrtl('{"runtime":"0:10:00","last_played":"2026-11-29 01:58:12","play_count":"7"}')).toEqual({
+      seconds: 600, lastPlayed: '2026-11-29 01:58:12', playCount: 7,
+    });
+  });
+  it('sums runtime across cores and aggregate logs', async () => {
+    const lib = await load();
+    const smw = lib.runtime.get('Super Mario World (USA)');
+    expect(smw).toEqual({ seconds: 3600 + 1800, playCount: 3, lastPlayed: '2026-11-28 20:00:00' });
+    const snap = snapshot(lib);
+    expect(snap.favorites[0]!.stats?.seconds).toBe(5400);
+  });
+  it('formats play time and dates', () => {
+    expect(fmt.formatPlaytime(5895)).toBe('1h 38m');
+    expect(fmt.formatPlaytime(420)).toBe('7m');
+    expect(fmt.formatPlaytime(5)).toBe('< 1m');
+    const now = new Date(2026, 10, 29, 12);
+    expect(fmt.formatLastPlayed('2026-11-29 01:58:12', now)).toBe('Today');
+    expect(fmt.formatLastPlayed('2026-11-28 23:00:00', now)).toBe('Yesterday');
+    expect(fmt.formatLastPlayed('2026-11-25 10:00:00', now)).toBe('4 days ago');
+    expect(fmt.formatLastPlayed('2026-10-02 10:00:00', now)).toBe('Oct 2');
+    expect(fmt.formatLastPlayed('2025-10-02 10:00:00', now)).toBe('Oct 2, 2025');
+  });
+});
+
+describe('theme', async () => {
+  const th = await import('../shared/theme');
+  it('merges overrides onto presets, ignoring bad types', () => {
+    const t = th.resolveTheme({ preset: 'oled', overrides: { colors: { accent: '#f00' }, focus: { scale: 'big' as never } } });
+    expect(t.colors.bg).toBe('#000000');
+    expect(t.colors.accent).toBe('#f00');
+    expect(t.focus.scale).toBe(th.THEME_PRESETS.oled!.theme.focus.scale);
+    expect(th.normalizeThemeConfig({ preset: 'nope' }).preset).toBe('midnight');
+    expect(th.themeToCssVars(t)['--tile-h-focused']).toBe('14rem');
+  });
+});
