@@ -1,23 +1,43 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 import { defaultRetroArchRoot } from './retroarch/paths';
-import { gamesOf, loadLibrary, snapshot, type Library } from './retroarch/library';
-import type { GameEntry, LibrarySnapshot } from '../shared/types';
+import { gamesOf, loadLibrary, snapshot, type Library, type ViewOptions } from './retroarch/library';
+import { loadConfig, saveConfig } from './store/frontendConfig';
+import { buildHomeRows } from './home';
+import { handleFileProtocol, registerSchemePrivileges, toFileUrl } from './protocol';
+import { normalizeConfig } from '../shared/config';
+import type { FrontendConfig, GameEntry, HomeRow, LibrarySnapshot } from '../shared/types';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
-const RA_ROOT = process.env.MODERNARCH_RA_ROOT || defaultRetroArchRoot();
 
+registerSchemePrivileges();
+// Headless screenshot runs have no GPU; offscreen software rendering needs this.
+if (process.env.MODERNARCH_SCREENSHOT) app.disableHardwareAcceleration();
+
+let config: FrontendConfig;
 let lib: Library | undefined;
+
+const raRoot = () => process.env.MODERNARCH_RA_ROOT || config.retroarchRoot || defaultRetroArchRoot();
+
+const view = (): ViewOptions => ({
+  kindOverrides: config.kindOverrides,
+  thumbnailOrder: config.thumbnailOrder,
+  moveArticles: config.moveArticles,
+  toUrl: toFileUrl,
+});
+
 async function library(): Promise<Library> {
-  lib ??= await loadLibrary({ root: RA_ROOT });
+  lib ??= await loadLibrary({ root: raRoot() });
   return lib;
 }
 
 function createWindow(): BrowserWindow {
+  const shots = !!process.env.MODERNARCH_SCREENSHOT;
   const win = new BrowserWindow({
-    fullscreen: !DEV_URL,
-    width: 1600,
-    height: 900,
+    fullscreen: !DEV_URL && !shots,
+    width: shots ? 1920 : 1600,
+    height: shots ? 1080 : 900,
+    useContentSize: true,
     backgroundColor: '#0b0d12',
     autoHideMenuBar: true,
     show: false,
@@ -25,24 +45,80 @@ function createWindow(): BrowserWindow {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       sandbox: true,
+      offscreen: shots,
     },
   });
   win.once('ready-to-show', () => win.show());
+  if (process.env.MODERNARCH_SCREENSHOT) void devScreenshots(win, process.env.MODERNARCH_SCREENSHOT);
   if (DEV_URL) void win.loadURL(DEV_URL);
   else void win.loadFile(path.join(__dirname, '../dist/index.html'));
   return win;
 }
 
-ipcMain.handle('library:snapshot', async (): Promise<LibrarySnapshot> => snapshot(await library()));
-ipcMain.handle('library:games', async (_e, playlist: string): Promise<GameEntry[]> =>
-  gamesOf(await library(), playlist),
-);
-ipcMain.handle('library:reload', async (): Promise<LibrarySnapshot> => {
-  lib = undefined;
-  return snapshot(await library());
-});
+/**
+ * Dev aid: MODERNARCH_SCREENSHOT=<dir> [MODERNARCH_SCREENSHOT_KEYS="ArrowDown,ArrowRight|Enter"]
+ * saves 0.png, then presses each `|`-separated key group and saves 1.png, 2.png…, then quits.
+ */
+async function devScreenshots(win: BrowserWindow, dir: string): Promise<void> {
+  const fs = await import('node:fs/promises');
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  win.webContents.on('console-message', (e) => console.log(`[renderer] ${e.message}`));
+  let frame: Electron.NativeImage | undefined;
+  win.webContents.on('paint', (_e, _dirty, image) => (frame = image));
+  win.webContents.setFrameRate(30);
+  await new Promise<void>((r) => win.webContents.once('did-finish-load', () => r()));
+  await wait(2500);
+  win.focus();
+  win.webContents.focus();
+  const groups = (process.env.MODERNARCH_SCREENSHOT_KEYS ?? '').split('|').filter(Boolean);
+  await fs.mkdir(dir, { recursive: true });
+  for (let i = 0; i <= groups.length; i++) {
+    if (i > 0) {
+      for (const key of groups[i - 1]!.split(',')) {
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: key });
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: key });
+        await wait(120);
+      }
+      await wait(900);
+    }
+    win.webContents.invalidate();
+    await wait(200);
+    if (frame) await fs.writeFile(path.join(dir, `${i}.png`), frame.toPNG());
+  }
+  app.quit();
+}
 
-app.whenReady().then(() => {
+async function home(): Promise<HomeRow[]> {
+  const l = await library();
+  const v = view();
+  return buildHomeRows(snapshot(l, v), config, (p) => gamesOf(l, p, v));
+}
+
+ipcMain.handle('library:snapshot', async (): Promise<LibrarySnapshot> => snapshot(await library(), view()));
+ipcMain.handle('library:games', async (_e, playlist: string): Promise<GameEntry[]> =>
+  gamesOf(await library(), playlist, view()),
+);
+ipcMain.handle('library:home', home);
+ipcMain.handle('library:reload', async (): Promise<HomeRow[]> => {
+  lib = undefined;
+  return home();
+});
+ipcMain.handle('config:get', (): FrontendConfig => config);
+ipcMain.handle('config:set', async (_e, next: unknown): Promise<FrontendConfig> => {
+  const prevRoot = raRoot();
+  config = normalizeConfig(next);
+  await saveConfig(config);
+  if (raRoot() !== prevRoot) lib = undefined;
+  return config;
+});
+ipcMain.handle('app:quit', () => app.quit());
+
+app.whenReady().then(async () => {
+  config = await loadConfig();
+  handleFileProtocol(() => {
+    const d = lib?.dirs;
+    return d ? [d.thumbnails, d.assets] : [];
+  });
   createWindow();
 });
 

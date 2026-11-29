@@ -50,7 +50,13 @@ async function listDir(dir: string): Promise<string[]> {
   }
 }
 
-export async function loadCores(coresDir: string, infoDirs: string[]): Promise<Map<string, CoreInfo>> {
+/** Installed cores (by id) plus every system name any known info file mentions. */
+export interface CoreCatalog {
+  cores: Map<string, CoreInfo>;
+  systems: Set<string>;
+}
+
+export async function loadCores(coresDir: string, infoDirs: string[]): Promise<CoreCatalog> {
   const infos = new Map<string, CoreInfo>();
   // Earlier info dirs take precedence.
   for (const dir of [...infoDirs].reverse()) {
@@ -70,15 +76,27 @@ export async function loadCores(coresDir: string, infoDirs: string[]): Promise<M
     const id = f.slice(0, -'.so'.length);
     const info = infos.get(id) ?? {
       id,
-      displayName: id.replace(/_libretro$/, ''),
-      coreName: id.replace(/_libretro$/, ''),
+      displayName: prettyCoreId(id),
+      coreName: prettyCoreId(id),
       extensions: [],
       databases: [],
       experimental: false,
     };
     cores.set(id, { ...info, soPath: path.join(coresDir, f) });
   }
-  return cores;
+  const systems = new Set<string>();
+  for (const i of infos.values()) for (const d of i.databases) systems.add(d);
+  return { cores, systems };
+}
+
+/** "xenia_edge_libretro" → "Xenia Edge" (for cores without an .info file). */
+export function prettyCoreId(id: string): string {
+  return id
+    .replace(/_libretro$/, '')
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase() + w.slice(1))
+    .join(' ');
 }
 
 export function coreIdFromPath(corePath: string): string {

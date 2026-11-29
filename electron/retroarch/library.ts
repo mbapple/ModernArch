@@ -1,5 +1,6 @@
 /**
- * Loads the whole RetroArch library (read-only) into an in-memory model.
+ * Loads the whole RetroArch library (read-only) into an in-memory model and maps it to the
+ * IPC-facing shapes in shared/types.
  */
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -7,6 +8,7 @@ import path from 'node:path';
 import { RetroArchCfg } from './cfg';
 import { flatpakAppDirs, resolveDirs, toHostPath, type RetroArchDirs, type ResolveContext } from './paths';
 import {
+  DETECT,
   displayLabel,
   effectiveCore,
   FAVORITES_FILE,
@@ -16,9 +18,10 @@ import {
   type Playlist,
   type PlaylistItem,
 } from './playlist';
-import { loadCores, type CoreInfo } from './cores';
+import { coreIdFromPath, loadCores, prettyCoreId, type CoreInfo } from './cores';
+import { DirIndex, findFirstThumbnail, findSystemIcon, findThumbnail } from './thumbnails';
 import { parseTitle } from '../../shared/titleParse';
-import type { Collection, CollectionKind, GameEntry, LibrarySnapshot } from '../../shared/types';
+import type { Collection, CollectionKind, GameEntry, LibrarySnapshot, ThumbnailKind } from '../../shared/types';
 
 export interface Library {
   ctx: ResolveContext;
@@ -28,6 +31,10 @@ export interface Library {
   history?: Playlist;
   favorites?: Playlist;
   cores: Map<string, CoreInfo>;
+  /** System names from all core info files (installed or not). */
+  systems: Set<string>;
+  /** Cached directory listings for thumbnails/assets. */
+  files: DirIndex;
   warnings: string[];
 }
 
@@ -35,8 +42,14 @@ export interface LoadOptions {
   root: string;
   home?: string;
   appDirs?: string[];
-  /** Force a playlist to be treated as console/playlist (from frontend config). */
+}
+
+export interface ViewOptions {
   kindOverrides?: Record<string, CollectionKind>;
+  thumbnailOrder?: ThumbnailKind[];
+  moveArticles?: boolean;
+  /** Converts a host file path to a URL the renderer can load. */
+  toUrl?: (hostPath: string) => string;
 }
 
 async function readText(p: string): Promise<string | undefined> {
@@ -98,17 +111,15 @@ export async function loadLibrary(opts: LoadOptions): Promise<Library> {
     }
   }
 
-  const cores = await loadCores(dirs.cores, dirs.coreInfo);
+  const { cores, systems } = await loadCores(dirs.cores, dirs.coreInfo);
   if (cores.size === 0) warnings.push(`No cores found in ${dirs.cores}`);
 
-  return { ctx, dirs, cfg, playlists, history, favorites, cores, warnings };
+  return { ctx, dirs, cfg, playlists, history, favorites, cores, systems, files: new DirIndex(), warnings };
 }
 
-/** Libretro system names known from installed core info files. */
+/** Libretro system names known from core info files. */
 export function knownSystems(lib: Library): Set<string> {
-  const s = new Set<string>();
-  for (const c of lib.cores.values()) for (const d of c.databases) s.add(d);
-  return s;
+  return lib.systems;
 }
 
 export function classify(
@@ -130,71 +141,163 @@ export function classify(
   return 'playlist';
 }
 
-/** "Nintendo - Super Nintendo Entertainment System" → { manufacturer, displayName }. */
+/**
+ * "Nintendo - Super Nintendo Entertainment System" → { manufacturer: "Nintendo", displayName: "Super…" }
+ * "Atari - 2600" → { manufacturer: "Atari", displayName: "Atari 2600" } (a bare model number reads badly).
+ */
 export function splitSystemName(name: string): { manufacturer?: string; displayName: string } {
   const i = name.indexOf(' - ');
   if (i < 0) return { displayName: name };
-  return { manufacturer: name.slice(0, i), displayName: name.slice(i + 3) };
+  const manufacturer = name.slice(0, i);
+  const system = name.slice(i + 3);
+  return { manufacturer, displayName: /^\d/.test(system) ? `${manufacturer} ${system}` : system };
 }
 
-export function toGameEntry(
-  item: PlaylistItem,
-  index: number,
-  pl: Playlist,
-  favoritePaths: Set<string>,
-): GameEntry {
-  const label = displayLabel(item);
-  const t = parseTitle(label);
-  const core = effectiveCore(item, pl.doc);
-  return {
-    path: item.path,
-    label,
-    title: t.title,
-    subtitle: t.subtitle,
-    playlist: pl.name,
-    system: item.db_name?.replace(/\.lpl$/i, '') || undefined,
-    corePath: core?.core_path,
-    coreName: core?.core_name,
-    index,
-    favorite: favoritePaths.has(item.path),
-  };
+/**
+ * Canonical libretro system name for a playlist: its own name if canonical, else the
+ * database of its default core (e.g. a playlist named "WiiU" with Cemu → "Nintendo - Wii U").
+ */
+export function canonicalSystem(lib: Library, pl: Playlist, systems = knownSystems(lib)): string | undefined {
+  if (systems.has(pl.name)) return pl.name;
+  const dbCounts = new Map<string, number>();
+  for (const it of pl.doc.items) {
+    const db = it.db_name?.replace(/\.lpl$/i, '');
+    if (db && systems.has(db)) dbCounts.set(db, (dbCounts.get(db) ?? 0) + 1);
+  }
+  const top = [...dbCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (top) return top[0];
+  const def = pl.doc.default_core_path;
+  if (def && def !== DETECT) {
+    const db = lib.cores.get(coreIdFromPath(def))?.databases[0];
+    if (db) return db;
+  }
+  return fuzzySystem(pl.name, systems);
+}
+
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** "WiiU" → "Nintendo - Wii U": match ignoring case/spacing/punctuation, with or without maker. */
+export function fuzzySystem(name: string, systems: Iterable<string>): string | undefined {
+  const n = squash(name);
+  if (!n) return undefined;
+  for (const s of systems) {
+    const i = s.indexOf(' - ');
+    if (squash(s) === n || (i >= 0 && squash(s.slice(i + 3)) === n)) return s;
+  }
+  return undefined;
+}
+
+/** Human core name; falls back to the installed core's info when RetroArch stored a file name. */
+export function coreDisplayName(lib: Library, corePath?: string, coreName?: string): string | undefined {
+  if (coreName && coreName !== DETECT && !coreName.endsWith('.so')) return coreName;
+  if (!corePath || corePath === DETECT) return undefined;
+  const id = coreIdFromPath(corePath);
+  return lib.cores.get(id)?.displayName ?? prettyCoreId(id);
 }
 
 export function favoritePaths(lib: Library): Set<string> {
   return new Set(lib.favorites?.doc.items.map((i) => i.path) ?? []);
 }
 
-export function snapshot(lib: Library, overrides: Record<string, CollectionKind> = {}): LibrarySnapshot {
+interface EntryContext {
+  lib: Library;
+  pl: Playlist;
+  /** Thumbnail folder name for items of this list (undefined for history/favorites). */
+  thumbFolder?: string;
+  extraSystems: string[];
+  /** For history/favorites: playlist name (from db_name) → canonical system folder. */
+  canonByPlaylist?: Map<string, string>;
+  favs: Set<string>;
+  view: ViewOptions;
+}
+
+export function toGameEntry(item: PlaylistItem, index: number, c: EntryContext): GameEntry {
+  const label = displayLabel(item);
+  const system = item.db_name?.replace(/\.lpl$/i, '') || undefined;
+  const t = parseTitle(label, { moveArticles: c.view.moveArticles ?? true });
+  const core = effectiveCore(item, c.pl.doc);
+  const dbCanon = item.db_name && c.canonByPlaylist?.get(item.db_name.replace(/\.lpl$/i, ''));
+  const lookup = {
+    thumbnailsDir: c.lib.dirs.thumbnails,
+    playlistName: c.thumbFolder,
+    extraSystems: dbCanon ? [...c.extraSystems, dbCanon] : c.extraSystems,
+    exists: c.lib.files.exists,
+  };
+  const order = c.view.thumbnailOrder ?? ['boxart', 'title', 'snap'];
+  const thumb = findFirstThumbnail(item, order, lookup);
+  const backdrop = findThumbnail(item, 'snap', lookup) ?? findThumbnail(item, 'title', lookup);
+  const toUrl = c.view.toUrl ?? ((p: string) => p);
+  return {
+    path: item.path,
+    label,
+    title: t.title,
+    subtitle: t.subtitle,
+    playlist: c.pl.name,
+    system,
+    systemDisplay: system ? splitSystemName(system).displayName : undefined,
+    corePath: core?.core_path,
+    coreName: coreDisplayName(c.lib, core?.core_path, core?.core_name),
+    index,
+    favorite: c.favs.has(item.path),
+    thumb: thumb ? toUrl(thumb) : undefined,
+    backdrop: backdrop && backdrop !== thumb ? toUrl(backdrop) : undefined,
+  };
+}
+
+function entries(lib: Library, pl: Playlist | undefined, view: ViewOptions, inPlaylist: boolean): GameEntry[] {
+  if (!pl) return [];
   const systems = knownSystems(lib);
-  const favs = favoritePaths(lib);
-  const collections: Collection[] = [...lib.playlists.values()].map((pl) => {
-    const kind = classify(pl, systems, overrides);
-    const split = kind === 'console' ? splitSystemName(pl.name) : { displayName: pl.name };
-    return {
-      name: pl.name,
-      displayName: split.displayName,
-      manufacturer: split.manufacturer,
-      kind,
-      count: pl.doc.items.length,
-      defaultCorePath: pl.doc.default_core_path || undefined,
-      defaultCoreName: pl.doc.default_core_name || undefined,
-    };
-  });
-  const list = (pl?: Playlist) => pl?.doc.items.map((it, i) => toGameEntry(it, i, pl, favs)) ?? [];
+  const canon = inPlaylist ? canonicalSystem(lib, pl, systems) : undefined;
+  let canonByPlaylist: Map<string, string> | undefined;
+  if (!inPlaylist) {
+    canonByPlaylist = new Map();
+    for (const other of lib.playlists.values()) {
+      const s = canonicalSystem(lib, other, systems);
+      if (s && s !== other.name) canonByPlaylist.set(other.name, s);
+    }
+  }
+  const ctx: EntryContext = {
+    lib,
+    pl,
+    thumbFolder: inPlaylist ? pl.name : undefined,
+    extraSystems: canon ? [canon] : [],
+    canonByPlaylist,
+    favs: favoritePaths(lib),
+    view,
+  };
+  return pl.doc.items.map((it, i) => toGameEntry(it, i, ctx));
+}
+
+export function collectionOf(lib: Library, pl: Playlist, view: ViewOptions = {}, systems = knownSystems(lib)): Collection {
+  const kind = classify(pl, systems, view.kindOverrides);
+  const canon = kind === 'console' ? canonicalSystem(lib, pl, systems) ?? pl.name : undefined;
+  const split = canon ? splitSystemName(canon) : { displayName: pl.name };
+  const iconPath = findSystemIcon(lib.dirs.assets, [pl.name, ...(canon ? [canon] : [])], lib.files.exists);
+  return {
+    name: pl.name,
+    displayName: split.displayName,
+    manufacturer: split.manufacturer,
+    kind,
+    count: pl.doc.items.length,
+    defaultCorePath: pl.doc.default_core_path || undefined,
+    defaultCoreName: coreDisplayName(lib, pl.doc.default_core_path, pl.doc.default_core_name),
+    icon: iconPath ? (view.toUrl ?? ((p: string) => p))(iconPath) : undefined,
+  };
+}
+
+export function snapshot(lib: Library, view: ViewOptions = {}): LibrarySnapshot {
+  const systems = knownSystems(lib);
   return {
     root: lib.dirs.root,
-    collections,
-    recent: list(lib.history),
-    favorites: list(lib.favorites),
+    collections: [...lib.playlists.values()].map((pl) => collectionOf(lib, pl, view, systems)),
+    recent: entries(lib, lib.history, view, false),
+    favorites: entries(lib, lib.favorites, view, false),
     warnings: lib.warnings,
   };
 }
 
-export function gamesOf(lib: Library, playlist: string): GameEntry[] {
-  const pl = lib.playlists.get(playlist);
-  if (!pl) return [];
-  const favs = favoritePaths(lib);
-  return pl.doc.items.map((it, i) => toGameEntry(it, i, pl, favs));
+export function gamesOf(lib: Library, playlist: string, view: ViewOptions = {}): GameEntry[] {
+  return entries(lib, lib.playlists.get(playlist), view, true);
 }
 
 export { toHostPath };

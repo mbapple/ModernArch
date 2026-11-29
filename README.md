@@ -24,11 +24,20 @@ Tagged versions (`v*`) are published as regular releases.
 npm install
 npm test            # unit tests (fixtures in tests/fixtures)
 npm run dev         # Vite + Electron with hot reload
-npm run dist        # typecheck + build + release/ModernArch-<ver>-x86_64.AppImage
+npm run dist        # typecheck + build + release/ModernArch-x86_64.AppImage
 ```
 
 `MODERNARCH_RA_ROOT=/path/to/retroarch` overrides the RetroArch config root
 (default `~/.var/app/org.libretro.RetroArch/config/retroarch`).
+
+### Headless screenshots (dev aid)
+
+```bash
+MODERNARCH_SCREENSHOT=/tmp/shots MODERNARCH_SCREENSHOT_KEYS="Right,Right|Down" \
+  npx electron . --ozone-platform=headless --ozone-override-screen-size=1920,1080
+```
+
+Saves `0.png` after load, then presses each `|`-separated key group and saves `1.png`, `2.png`…
 
 ## Layout
 

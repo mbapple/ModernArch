@@ -13,11 +13,17 @@ export interface GameEntry {
   playlist: string;
   /** System name the entry belongs to (from db_name or playlist). */
   system?: string;
+  /** Friendly system name, e.g. "PlayStation 2". */
+  systemDisplay?: string;
   corePath?: string;
   coreName?: string;
   /** Index of the entry inside its playlist file. */
   index: number;
   favorite: boolean;
+  /** `ma-file://` URL of the preferred thumbnail, if any. */
+  thumb?: string;
+  /** Secondary image for backdrops (snap/title), if any. */
+  backdrop?: string;
 }
 
 export type CollectionKind = 'console' | 'playlist';
@@ -32,6 +38,8 @@ export interface Collection {
   count: number;
   defaultCorePath?: string;
   defaultCoreName?: string;
+  /** `ma-file://` URL of a system icon/logo, if any. */
+  icon?: string;
 }
 
 export interface LibrarySnapshot {
@@ -40,4 +48,60 @@ export interface LibrarySnapshot {
   recent: GameEntry[];
   favorites: GameEntry[];
   warnings: string[];
+}
+
+// ---------- Home rows ----------
+
+export type RowType = 'recent' | 'favorites' | 'consoles' | 'playlists' | 'playlist';
+
+export interface RowConfig {
+  id: string;
+  type: RowType;
+  /** Shown above the row; defaults per type. */
+  title?: string;
+  /** For type "playlist": the playlist name. */
+  playlist?: string;
+  /** Max items; 0 = unlimited. */
+  limit?: number;
+}
+
+export type Tile =
+  | { kind: 'game'; key: string; game: GameEntry }
+  | { kind: 'collection'; key: string; collection: Collection };
+
+export interface HomeRow {
+  id: string;
+  title: string;
+  type: RowType;
+  tiles: Tile[];
+}
+
+// ---------- Frontend config ----------
+
+export type Action =
+  | 'up' | 'down' | 'left' | 'right'
+  | 'confirm' | 'back' | 'options' | 'favorite'
+  | 'pagePrev' | 'pageNext' | 'jumpPrev' | 'jumpNext'
+  | 'settings' | 'search';
+
+export interface Keybinds {
+  /** Standard-mapping gamepad button index → action. */
+  gamepad: Record<string, Action>;
+  /** KeyboardEvent.key → action. */
+  keyboard: Record<string, Action>;
+}
+
+export interface FrontendConfig {
+  version: 1;
+  retroarchRoot?: string;
+  rows: RowConfig[];
+  hideEmptyRows: boolean;
+  /** Preference order for game tiles; first existing image wins. */
+  thumbnailOrder: ThumbnailKind[];
+  moveArticles: boolean;
+  keybinds: Keybinds;
+  /** Force a playlist to be shown as console or playlist. */
+  kindOverrides: Record<string, CollectionKind>;
+  /** Per-playlist pinned content paths (frontend only). */
+  pins: Record<string, string[]>;
 }
