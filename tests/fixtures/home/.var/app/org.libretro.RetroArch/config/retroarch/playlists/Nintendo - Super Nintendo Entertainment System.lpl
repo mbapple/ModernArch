@@ -1,0 +1,28 @@
+{
+  "version": "1.5",
+  "default_core_path": "",
+  "default_core_name": "",
+  "label_display_mode": 0,
+  "right_thumbnail_mode": 0,
+  "left_thumbnail_mode": 0,
+  "sort_mode": 0,
+  "items": [
+    {
+      "path": "/home/user/roms/snes/Super Mario World (USA).sfc",
+      "label": "Super Mario World (USA)",
+      "core_path": "DETECT",
+      "core_name": "DETECT",
+      "crc32": "B19ED489|crc",
+      "db_name": "Nintendo - Super Nintendo Entertainment System.lpl"
+    },
+    {
+      "path": "/home/user/roms/snes/zelda.zip#Legend of Zelda, The - A Link to the Past (USA).sfc",
+      "label": "Legend of Zelda, The - A Link to the Past (USA)",
+      "core_path": "~/.var/app/org.libretro.RetroArch/config/retroarch/cores/snes9x_libretro.so",
+      "core_name": "Nintendo - SNES / SFC (Snes9x - Current)",
+      "crc32": "777ACA7D|crc",
+      "db_name": "Nintendo - Super Nintendo Entertainment System.lpl",
+      "entry_slot": 0
+    }
+  ]
+}

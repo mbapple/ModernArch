@@ -1,0 +1,13 @@
+{
+  "version": "1.5",
+  "items": [
+    {
+      "path": "/home/user/roms/snes/Super Mario World (USA).sfc",
+      "label": "Super Mario World (USA)",
+      "core_path": "/home/user/.var/app/org.libretro.RetroArch/config/retroarch/cores/snes9x_libretro.so",
+      "core_name": "Nintendo - SNES / SFC (Snes9x - Current)",
+      "crc32": "B19ED489|crc",
+      "db_name": "Nintendo - Super Nintendo Entertainment System.lpl"
+    }
+  ]
+}

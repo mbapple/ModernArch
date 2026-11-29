@@ -1,0 +1,18 @@
+appId: io.github.modernarch.ModernArch
+productName: ModernArch
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+  category: Game
+  executableName: modernarch
+  artifactName: ModernArch-${version}-x86_64.AppImage
+  synopsis: Controller-first frontend for RetroArch
+  syncDesktopName: true

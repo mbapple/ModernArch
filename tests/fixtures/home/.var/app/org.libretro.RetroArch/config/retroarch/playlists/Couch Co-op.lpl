@@ -1,0 +1,15 @@
+{
+  "version": "1.5",
+  "default_core_path": "",
+  "default_core_name": "",
+  "items": [
+    {
+      "path": "/home/user/roms/wiiu/Mario Kart 8 (USA) (En,Fr,Es).wua",
+      "label": "Mario Kart 8 (USA) (En,Fr,Es)",
+      "core_path": "DETECT",
+      "core_name": "DETECT",
+      "crc32": "",
+      "db_name": "Nintendo - Wii U.lpl"
+    }
+  ]
+}

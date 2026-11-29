@@ -1,0 +1,6 @@
+display_name = "Nintendo - SNES / SFC (Snes9x - Current)"
+corename = "Snes9x"
+systemname = "Super Nintendo Entertainment System"
+manufacturer = "Nintendo"
+supported_extensions = "smc|sfc|swc|fig|bs|st"
+database = "Nintendo - Super Nintendo Entertainment System|Nintendo - Sufami Turbo|Nintendo - Satellaview"

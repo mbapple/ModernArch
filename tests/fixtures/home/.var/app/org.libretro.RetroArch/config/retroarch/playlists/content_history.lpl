@@ -1,0 +1,13 @@
+{
+  "version": "1.5",
+  "items": [
+    {
+      "path": "/home/user/roms/wiiu/Mario Kart 8 (USA) (En,Fr,Es).wua",
+      "label": "",
+      "core_path": "/home/user/.var/app/org.libretro.RetroArch/config/retroarch/cores/cemu_libretro.so",
+      "core_name": "Nintendo - Wii U (Cemu)",
+      "crc32": "",
+      "db_name": "Nintendo - Wii U.lpl"
+    }
+  ]
+}
