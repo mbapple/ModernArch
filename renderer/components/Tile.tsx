@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import type { Tile as TileData } from '../../shared/types';
+import { GamePlaceholder } from './Hero';
 
 /** Aspect ratios are clamped so extreme images (banners, tall manuals) stay navigable. */
 export const MIN_ASPECT = 0.5;
@@ -54,8 +55,12 @@ export const Tile = memo(function Tile({ tile, focused, height }: Props) {
     const c = tile.collection;
     return (
       <div className={cls} style={style}>
-        <div className="tile-card collection-card">
-          {c.icon && !broken ? (
+        <div className={`tile-card collection-card ${c.slides[0] ? 'has-bg' : ''}`}>
+          {c.slides[0] && <img className="collection-bg" src={c.slides[0]} alt="" draggable={false} />}
+          {c.logo ? (
+            <img className="collection-logo" src={c.logo} alt="" draggable={false} />
+          ) : c.icon && !broken ? (
+            /* system icon */
             <img className="collection-icon" src={c.icon} alt="" draggable={false} onError={() => setBroken(true)} />
           ) : (
             <div className="collection-glyph">{c.displayName.slice(0, 1)}</div>
@@ -85,9 +90,7 @@ export const Tile = memo(function Tile({ tile, focused, height }: Props) {
             onError={() => setBroken(true)}
           />
         ) : (
-          <div className="tile-placeholder">
-            <span>{g.title}</span>
-          </div>
+          <GamePlaceholder game={g} />
         )}
         {g.favorite && <div className="tile-badge" aria-label="Favorite">★</div>}
       </div>

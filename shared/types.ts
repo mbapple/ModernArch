@@ -35,6 +35,8 @@ export interface GameEntry {
   thumb?: string;
   /** Width / height of `thumb`, read from the file header (undefined if unknown). */
   thumbAspect?: number;
+  /** Console icon (RetroArch menu assets) for placeholders when the game has no art. */
+  systemIcon?: string;
   /** Secondary image for backdrops (snap/title), if any. */
   backdrop?: string;
 }
@@ -53,6 +55,10 @@ export interface Collection {
   defaultCoreName?: string;
   /** `ma-file://` URL of a system icon/logo, if any. */
   icon?: string;
+  /** Playlists: a game logo (Named_Logos) representing the playlist. */
+  logo?: string;
+  /** Screenshots for the background slideshow while highlighted. */
+  slides: string[];
 }
 
 export interface LibrarySnapshot {

@@ -147,7 +147,8 @@ export function App() {
   if (error) return <div className="fatal">{error}</div>;
   if (!rows || !input || !config) return <div className="loading">Loading library…</div>;
 
-  const heroArt = resolveTheme(config.theme).hero.art;
+  const theme = resolveTheme(config.theme);
+  const heroArt = theme.hero.art;
   const top = stack[stack.length - 1];
   // Exactly one thing takes input: Now playing > options sheet > top screen.
   const blocked = game.running || !!sheet;
@@ -182,6 +183,8 @@ export function App() {
             libraryVersion={libraryVersion}
             active={top === grid && !blocked}
             heroArt={heroArt}
+            cellHeightRem={theme.layout.gridCellHeight}
+            focusScale={theme.focus.scale}
             onBack={back}
             onLaunch={launch}
             onOptions={onGridOptions}

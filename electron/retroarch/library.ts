@@ -217,6 +217,18 @@ interface EntryContext {
   canonByPlaylist?: Map<string, string>;
   favs: Set<string>;
   view: ViewOptions;
+  /** system names → icon URL (memoized per list). */
+  iconCache: Map<string, string | undefined>;
+}
+
+function systemIconFor(c: EntryContext, names: (string | undefined)[]): string | undefined {
+  const list = names.filter((n): n is string => !!n);
+  const key = list.join('|');
+  if (!c.iconCache.has(key)) {
+    const p = findSystemIcon(c.lib.dirs.assets, list, c.lib.files.exists);
+    c.iconCache.set(key, p ? (c.view.toUrl ?? ((x: string) => x))(p) : undefined);
+  }
+  return c.iconCache.get(key);
 }
 
 export function toGameEntry(item: PlaylistItem, index: number, c: EntryContext): GameEntry {
@@ -248,6 +260,7 @@ export function toGameEntry(item: PlaylistItem, index: number, c: EntryContext):
     index,
     favorite: c.favs.has(item.path),
     stats: toPlayStats(c.lib.runtime.get(runtimeKey(item.path))),
+    systemIcon: systemIconFor(c, [system, dbCanon || undefined, ...c.extraSystems, c.thumbFolder]),
     thumb: thumb ? toUrl(thumb) : undefined,
     thumbAspect: thumb ? c.lib.aspects.get(thumb) : undefined,
     backdrop: backdrop && backdrop !== thumb ? toUrl(backdrop) : undefined,
@@ -274,8 +287,59 @@ function entries(lib: Library, pl: Playlist | undefined, view: ViewOptions, inPl
     canonByPlaylist,
     favs: favoritePaths(lib),
     view,
+    iconCache: new Map(),
   };
-  return pl.doc.items.map((it, i) => toGameEntry(it, i, ctx));
+  // Each game once: RetroArch keeps one history entry per (game, core), so a game played on two
+  // cores appears twice. The first occurrence is the most recent / the playlist's own order.
+  const seen = new Set<string>();
+  const out: GameEntry[] = [];
+  pl.doc.items.forEach((it, i) => {
+    if (seen.has(it.path)) return;
+    seen.add(it.path);
+    out.push(toGameEntry(it, i, ctx));
+  });
+  return out;
+}
+
+/** Evenly spread sample of indices 0..len-1 (at most n). */
+export function spread(len: number, n: number): number[] {
+  if (len <= n) return Array.from({ length: len }, (_, i) => i);
+  return Array.from({ length: n }, (_, k) => Math.floor((k * len) / n));
+}
+
+const SLIDES = 10;
+const SCAN_LIMIT = 400;
+
+/** Screenshots (snaps, else title screens) spread across a playlist, for the background slideshow. */
+function collectionSlides(lib: Library, pl: Playlist, extra: string[], toUrl: (p: string) => string): string[] {
+  const items = pl.doc.items;
+  const lookup = { thumbnailsDir: lib.dirs.thumbnails, playlistName: pl.name, extraSystems: extra, exists: lib.files.exists };
+  const found: string[] = [];
+  const tried = new Set<number>();
+  const tryIndex = (i: number) => {
+    if (tried.has(i) || found.length >= SLIDES) return;
+    tried.add(i);
+    const it = items[i]!;
+    const p = findThumbnail(it, 'snap', lookup) ?? findThumbnail(it, 'title', lookup);
+    if (p && !found.includes(p)) found.push(p);
+  };
+  for (const i of spread(items.length, SLIDES * 3)) tryIndex(i);
+  for (let i = 0; i < Math.min(items.length, SCAN_LIMIT) && found.length < SLIDES; i++) tryIndex(i);
+  return found.map(toUrl);
+}
+
+/** A game logo to represent a custom playlist (most-played game with a logo, else first found). */
+function collectionLogo(lib: Library, pl: Playlist, extra: string[]): string | undefined {
+  const lookup = { thumbnailsDir: lib.dirs.thumbnails, playlistName: pl.name, extraSystems: extra, exists: lib.files.exists };
+  const items = pl.doc.items.slice(0, SCAN_LIMIT);
+  const byPlay = [...items].sort(
+    (a, b) => (lib.runtime.get(runtimeKey(b.path))?.seconds ?? 0) - (lib.runtime.get(runtimeKey(a.path))?.seconds ?? 0),
+  );
+  for (const it of byPlay) {
+    const p = findThumbnail(it, 'logo', lookup);
+    if (p) return p;
+  }
+  return undefined;
 }
 
 export function collectionOf(lib: Library, pl: Playlist, view: ViewOptions = {}, systems = knownSystems(lib)): Collection {
@@ -283,6 +347,9 @@ export function collectionOf(lib: Library, pl: Playlist, view: ViewOptions = {},
   const canon = kind === 'console' ? canonicalSystem(lib, pl, systems) ?? pl.name : undefined;
   const split = canon ? splitSystemName(canon) : { displayName: pl.name };
   const iconPath = findSystemIcon(lib.dirs.assets, [pl.name, ...(canon ? [canon] : [])], lib.files.exists);
+  const toUrl = view.toUrl ?? ((p: string) => p);
+  const extra = canon ? [canon] : [canonicalSystem(lib, pl, systems)].filter((s): s is string => !!s);
+  const logo = kind === 'playlist' ? collectionLogo(lib, pl, extra) : undefined;
   return {
     name: pl.name,
     displayName: split.displayName,
@@ -291,7 +358,9 @@ export function collectionOf(lib: Library, pl: Playlist, view: ViewOptions = {},
     count: pl.doc.items.length,
     defaultCorePath: pl.doc.default_core_path || undefined,
     defaultCoreName: coreDisplayName(lib, pl.doc.default_core_path, pl.doc.default_core_name),
-    icon: iconPath ? (view.toUrl ?? ((p: string) => p))(iconPath) : undefined,
+    icon: iconPath ? toUrl(iconPath) : undefined,
+    logo: logo ? toUrl(logo) : undefined,
+    slides: collectionSlides(lib, pl, extra, toUrl),
   };
 }
 

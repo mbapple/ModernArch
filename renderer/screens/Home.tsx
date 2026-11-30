@@ -4,7 +4,7 @@ import type { ThemeHero } from '../../shared/theme';
 import { useActions } from '../input/useActions';
 import { Row } from '../components/Row';
 import { Hints, type Hint } from '../components/Hints';
-import { Backdrop, HeroArt, HeroInfo } from '../components/Hero';
+import { Backdrop, HeroArt, HeroInfo, useSlideshow } from '../components/Hero';
 import { clampFocus, colOf, initialFocus, moveFocus } from './homeNav';
 
 interface Props {
@@ -25,6 +25,8 @@ export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettin
 
   const row = rows[focus.row];
   const tile = row?.tiles[colOf(focus, rows)];
+  // Screenshot slideshow while a console/playlist is highlighted (paused when Home is inactive).
+  const slide = useSlideshow(tile?.kind === 'collection' && active ? tile.collection.slides : undefined);
 
   useActions((a: Action) => {
     if (!tile) return a === 'settings' && onSettings();
@@ -72,8 +74,8 @@ export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettin
 
   return (
     <div className="screen home">
-      <Backdrop subject={tile} />
-      <HeroArt subject={tile} mode={heroArt} />
+      <Backdrop subject={tile} slide={slide} />
+      <HeroArt subject={tile} mode={heroArt} slide={slide} />
       <header className="hero">{tile && <HeroInfo subject={tile} />}</header>
       <div className="rows" ref={list}>
         {rows.map((r, i) => (

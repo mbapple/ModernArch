@@ -9,7 +9,7 @@ import type { Action, Collection, GameEntry } from '../../shared/types';
 import type { ThemeHero } from '../../shared/theme';
 import { buildGridModel, columnsFor, letterOf, medianAspect, moveGrid, type GridMove, type GridRow } from '../../shared/gridModel';
 import { useActions } from '../input/useActions';
-import { Backdrop, GameMeta, HeroArt } from '../components/Hero';
+import { Backdrop, GameMeta, GamePlaceholder, HeroArt } from '../components/Hero';
 import { Hints, type Hint } from '../components/Hints';
 
 interface Props {
@@ -19,6 +19,9 @@ interface Props {
   libraryVersion: number;
   active: boolean;
   heroArt: ThemeHero['art'];
+  /** From the resolved theme (rem / unitless); passed in so layout never lags a theme change. */
+  cellHeightRem: number;
+  focusScale: number;
   onBack: () => void;
   onLaunch: (g: GameEntry) => void;
   onOptions: (g: GameEntry) => void;
@@ -41,21 +44,15 @@ const ACTION_MOVES: Partial<Record<Action, GridMove>> = {
 const GAP_REM = 1.2;
 const CAPTION_REM = 2.4;
 const HEADER_REM = 3.2;
-/** Space above the first row so a focused (scaled-up) cell there isn't clipped by the hero. */
-const TOP_INSET_REM = 1.6;
+/** Extra room above the top row beyond the focus scale-up: ring + glow. */
+const FOCUS_MARGIN_REM = 1.2;
 const PAD_X_REM = 4;
 
 function remPx(): number {
   return parseFloat(getComputedStyle(document.documentElement).fontSize) || 20;
 }
 
-function cssRem(name: string, fallback: number): number {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const n = parseFloat(v);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-export function Grid({ collection, pins, libraryVersion, active, heroArt, onBack, onLaunch, onOptions, onTogglePin, onSettings }: Props) {
+export function Grid({ collection, pins, libraryVersion, active, heroArt, cellHeightRem, focusScale, onBack, onLaunch, onOptions, onTogglePin, onSettings }: Props) {
   const [games, setGames] = useState<GameEntry[]>();
   const [focused, setFocused] = useState<string>();
   const [letter, setLetter] = useState<string>();
@@ -82,7 +79,10 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, onBack
   }, [games !== undefined]);
 
   const aspect = useMemo(() => medianAspect(games ?? []), [games]);
-  const cellH = cssRem('--grid-cell-h', 12) * size.rem;
+  const cellH = cellHeightRem * size.rem;
+  // Space above the top visible row so a focused cell can scale up (it grows upward from its
+  // bottom edge) without being clipped by the hero. Follows the theme's emphasis setting.
+  const topInset = cellH * Math.max(0, focusScale - 1) + FOCUS_MARGIN_REM * size.rem;
   const cellW = cellH * aspect;
   const gap = GAP_REM * size.rem;
   const cols = columnsFor(size.w - 2 * PAD_X_REM * size.rem, cellW, gap);
@@ -90,16 +90,17 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, onBack
 
   // Row geometry for virtualization.
   const geometry = useMemo(() => {
-    const itemH = cellH + CAPTION_REM * size.rem + gap;
+    // Row pitch grows with the emphasis setting so a focused cell never covers the captions above.
+    const itemH = cellH + CAPTION_REM * size.rem + gap + cellH * Math.max(0, focusScale - 1);
     const headerH = HEADER_REM * size.rem;
     const tops: number[] = [];
-    let y = TOP_INSET_REM * size.rem;
+    let y = topInset;
     for (const r of model.rows) {
       tops.push(y);
       y += r.kind === 'header' ? (r.title ? headerH : 0) : itemH;
     }
     return { tops, total: y, itemH };
-  }, [model, cellH, gap, size.rem]);
+  }, [model, cellH, gap, size.rem, topInset, focusScale]);
 
   // Default focus: first game; keep focus valid when the model changes.
   useEffect(() => {
@@ -121,8 +122,12 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, onBack
     if (anchor > 0 && model.rows[anchor]?.kind === 'items' && model.rows[anchor - 1]?.kind === 'header') anchor -= 1;
     const max = Math.max(0, geometry.total - size.h + gap);
     // Subtract the inset so whichever row lands at the top still has room to scale up.
-    return Math.max(0, Math.min(max, (geometry.tops[anchor] ?? 0) - TOP_INSET_REM * size.rem));
-  }, [pos?.[0], model, geometry, size.h, size.rem, gap]);
+    let target = (geometry.tops[anchor] ?? 0) - topInset;
+    // But the focused row itself must be fully on screen (large cells / high emphasis).
+    const rowBottom = (geometry.tops[ri] ?? 0) + geometry.itemH;
+    if (rowBottom - target > size.h) target = rowBottom - size.h;
+    return Math.max(0, Math.min(max, target));
+  }, [pos?.[0], model, geometry, size.h, topInset, gap]);
 
   const pageRows = Math.max(1, Math.floor(size.h / geometry.itemH) - 1);
 
@@ -267,9 +272,7 @@ const GridCell = memo(function GridCell({
             onError={() => setBroken(true)}
           />
         ) : (
-          <div className="tile-placeholder">
-            <span>{game.title}</span>
-          </div>
+          <GamePlaceholder game={game} />
         )}
         {(pinned || game.favorite) && (
           <div className="tile-badge">

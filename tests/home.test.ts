@@ -163,3 +163,32 @@ describe('theme', async () => {
     expect(th.themeToCssVars(t)['--tile-h-focused']).toBe('14rem');
   });
 });
+
+describe('M6 polish: dedupe, logos, slides, placeholders', () => {
+  it('shows a game once in Recently Played even with one history entry per core', async () => {
+    const lib = await load();
+    expect(lib.history!.doc.items).toHaveLength(2);
+    const snap = snapshot(lib);
+    expect(snap.recent).toHaveLength(1);
+    const rows = buildHomeRows(snap, defaultConfig(), (p) => gamesOf(lib, p));
+    const keys = rows.flatMap((r) => r.tiles.map((t) => t.key));
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('gives custom playlists a game logo and every collection a slideshow', async () => {
+    const snap = snapshot(await load());
+    const coop = snap.collections.find((c) => c.name === 'Couch Co-op')!;
+    expect(coop.logo).toMatch(/Nintendo - Wii U\/Named_Logos\/Mario Kart 8 \(USA\) \(En,Fr,Es\)\.png$/);
+    const snes = snap.collections.find((c) => c.name === 'Nintendo - Super Nintendo Entertainment System')!;
+    expect(snes.logo).toBeUndefined(); // consoles keep their system icon
+    expect(snes.slides.map((s) => s.split('/').slice(-2).join('/'))).toEqual([
+      'Named_Snaps/Super Mario World (USA).png',
+      'Named_Titles/Legend of Zelda, The - A Link to the Past (USA).png',
+    ]);
+  });
+
+  it('attaches the console icon to games for placeholders', async () => {
+    const games = gamesOf(await load(), 'Nintendo - Game Boy');
+    expect(games[0]!.systemIcon).toMatch(/assets\/xmb\/monochrome\/png\/Nintendo - Game Boy\.png$/);
+  });
+});
