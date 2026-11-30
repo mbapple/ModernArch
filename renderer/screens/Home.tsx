@@ -3,6 +3,7 @@ import type { Action, HomeRow, Tile } from '../../shared/types';
 import type { ThemeHero } from '../../shared/theme';
 import { useActions } from '../input/useActions';
 import { Row } from '../components/Row';
+import { Clock } from '../components/Clock';
 import { Hints, type Hint } from '../components/Hints';
 import { Backdrop, HeroArt, HeroInfo, useSlideshow } from '../components/Hero';
 import { clampFocus, colOf, initialFocus, moveFocus } from './homeNav';
@@ -82,6 +83,7 @@ export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettin
           <Row key={r.id} row={r} col={colOf(focus, rows, i)} focused={i === focus.row} />
         ))}
       </div>
+      <Clock />
       <Hints hints={hints} />
     </div>
   );

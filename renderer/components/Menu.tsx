@@ -109,7 +109,7 @@ export function Menu({ items, active, onBack, initial, className, empty, onFocus
   if (items.length === 0) return <div className={`menu ${className ?? ''}`}>{empty}</div>;
 
   return (
-    <div className={`menu ${className ?? ''}`} ref={list} role="menu">
+    <div className={`menu ${items.some((i) => i.checked !== undefined) ? 'with-checks' : ''} ${className ?? ''}`} ref={list} role="menu">
       {items.map((it, i) =>
         it.section ? (
           <div key={it.id} className="menu-section">

@@ -167,9 +167,9 @@ describe('theme', async () => {
 describe('M6 polish: dedupe, logos, slides, placeholders', () => {
   it('shows a game once in Recently Played even with one history entry per core', async () => {
     const lib = await load();
-    expect(lib.history!.doc.items).toHaveLength(2);
+    expect(lib.history!.doc.items).toHaveLength(3); // MK8 twice (two cores) + a command-line launch;
     const snap = snapshot(lib);
-    expect(snap.recent).toHaveLength(1);
+    expect(snap.recent).toHaveLength(2);
     const rows = buildHomeRows(snap, defaultConfig(), (p) => gamesOf(lib, p));
     const keys = rows.flatMap((r) => r.tiles.map((t) => t.key));
     expect(new Set(keys).size).toBe(keys.length);
@@ -190,5 +190,17 @@ describe('M6 polish: dedupe, logos, slides, placeholders', () => {
   it('attaches the console icon to games for placeholders', async () => {
     const games = gamesOf(await load(), 'Nintendo - Game Boy');
     expect(games[0]!.systemIcon).toMatch(/assets\/xmb\/monochrome\/png\/Nintendo - Game Boy\.png$/);
+  });
+});
+
+describe('command-line history entries', () => {
+  it('borrow system, label and thumbnails from the playlist entry', async () => {
+    const lib = await load();
+    const smw = snapshot(lib, { toUrl: (p) => p }).recent.find((g) => g.path.endsWith('Super Mario World (USA).sfc'))!;
+    expect(smw.title).toBe('Super Mario World');
+    expect(smw.system).toBe('Nintendo - Super Nintendo Entertainment System');
+    expect(smw.systemDisplay).toBe('Super Nintendo Entertainment System');
+    expect(smw.thumb).toMatch(/Named_Boxarts\/Super Mario World \(USA\)\.png$/);
+    expect(smw.coreName).toBe('Snes9x'); // the core actually used stays
   });
 });

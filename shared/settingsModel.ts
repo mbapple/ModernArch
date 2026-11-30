@@ -132,7 +132,7 @@ export function setThemeOverride(cfg: ThemeConfig, path: [keyof Theme, string?],
 }
 
 export const ACCENTS: Option<string>[] = [
-  { value: '#5ab0ff', label: 'Blue' },
+  { value: '#6aa8ff', label: 'Blue' },
   { value: '#ff7a45', label: 'Orange' },
   { value: '#c86bff', label: 'Purple' },
   { value: '#4cd38a', label: 'Green' },

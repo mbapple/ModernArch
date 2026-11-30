@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../shared/api';
+import '@fontsource-variable/inter';
 import './styles.css';
 import { App } from './App';
 

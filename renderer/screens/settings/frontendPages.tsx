@@ -222,10 +222,10 @@ export function controlsPage(ctx: SettingsCtx, device: 'gamepad' | 'keyboard'): 
 // ---------- Appearance ----------
 
 const SCALES: Option<number>[] = [
-  { value: 1.04, label: 'Subtle' },
-  { value: 1.08, label: 'Normal' },
-  { value: 1.12, label: 'Strong' },
-  { value: 1.16, label: 'Maximum' },
+  { value: 1.03, label: 'Subtle' },
+  { value: 1.06, label: 'Normal' },
+  { value: 1.1, label: 'Strong' },
+  { value: 1.14, label: 'Maximum' },
 ];
 const DIM: Option<number>[] = [
   { value: 1, label: 'Off' },
@@ -278,6 +278,16 @@ export function appearancePage(ctx: SettingsCtx): Page {
         ],
         t.hero.art,
         (v) => setT(['hero', 'art'], v),
+      ),
+      choice<'color' | 'outline'>(
+        'glyphs',
+        'Button hints',
+        [
+          { value: 'color', label: 'Colour' },
+          { value: 'outline', label: 'White outline' },
+        ],
+        t.glyphs,
+        (v) => setT(['glyphs'], v),
       ),
       { id: 's-size', label: 'Size', section: true },
       choice('uiScale', 'Interface size', UI_SCALE, nearest(UI_SCALE, t.layout.uiScale), (v) => setT(['layout', 'uiScale'], v)),

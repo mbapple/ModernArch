@@ -52,7 +52,7 @@ describe('library', () => {
 
   it('builds a snapshot with history, favorites and parsed titles', async () => {
     const snap = snapshot(await load());
-    expect(snap.recent).toHaveLength(1);
+    expect(snap.recent).toHaveLength(2);
     expect(snap.recent[0]!.title).toBe('Mario Kart 8'); // empty label → derived from file name
     expect(snap.favorites[0]!.favorite).toBe(true);
     const wiiu = snap.collections.find((c) => c.name === 'Nintendo - Wii U')!;

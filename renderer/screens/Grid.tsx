@@ -11,6 +11,7 @@ import { buildGridModel, columnsFor, letterOf, medianAspect, moveGrid, type Grid
 import { useActions } from '../input/useActions';
 import { Backdrop, GameMeta, GamePlaceholder, HeroArt } from '../components/Hero';
 import { Hints, type Hint } from '../components/Hints';
+import { Clock } from '../components/Clock';
 
 interface Props {
   collection: Collection;
@@ -231,6 +232,7 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, cellHe
         </div>
         {letter && <div className="letter-overlay">{letter}</div>}
       </div>
+      <Clock />
       <Hints hints={hints} />
     </div>
   );

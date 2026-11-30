@@ -41,6 +41,8 @@ export interface Library {
   aspects: AspectCache;
   /** Play stats keyed by content file stem. */
   runtime: Map<string, RuntimeEntry>;
+  /** Lazily built: content path → first playlist entry containing it. */
+  pathIndex?: Map<string, { pl: Playlist; item: PlaylistItem }>;
   warnings: string[];
 }
 
@@ -296,9 +298,36 @@ function entries(lib: Library, pl: Playlist | undefined, view: ViewOptions, inPl
   pl.doc.items.forEach((it, i) => {
     if (seen.has(it.path)) return;
     seen.add(it.path);
-    out.push(toGameEntry(it, i, ctx));
+    out.push(toGameEntry(inPlaylist ? it : enrichFromPlaylists(lib, it), i, ctx));
   });
   return out;
+}
+
+export function pathIndex(lib: Library): Map<string, { pl: Playlist; item: PlaylistItem }> {
+  if (!lib.pathIndex) {
+    lib.pathIndex = new Map();
+    for (const pl of lib.playlists.values()) {
+      for (const item of pl.doc.items) if (!lib.pathIndex.has(item.path)) lib.pathIndex.set(item.path, { pl, item });
+    }
+  }
+  return lib.pathIndex;
+}
+
+/**
+ * History/favorites entries for games started from the command line (e.g. by ModernArch) have no
+ * db_name (RetroArch doesn't know their playlist) and often no label. Borrow both from the
+ * playlist entry for the same content so system name and thumbnails resolve. Core stays as is.
+ */
+export function enrichFromPlaylists(lib: Library, item: PlaylistItem): PlaylistItem {
+  const missingDb = !item.db_name || /^content_/i.test(item.db_name);
+  if (!missingDb && item.label) return item;
+  const src = pathIndex(lib).get(item.path);
+  if (!src) return item;
+  return {
+    ...item,
+    db_name: missingDb ? src.item.db_name || `${src.pl.name}.lpl` : item.db_name,
+    label: item.label || src.item.label,
+  };
 }
 
 /** Evenly spread sample of indices 0..len-1 (at most n). */

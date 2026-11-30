@@ -70,7 +70,7 @@ describe('theme overrides', () => {
     expect(base.overrides).toEqual({});
     expect(resolveTheme(next).focus.scale).toBe(1.12);
     expect(resolveTheme(next).colors.accent).toBe('#ff0000');
-    expect(resolveTheme(next).focus.glow).toBe(true); // untouched defaults remain
+    expect(resolveTheme(next).focus.glow).toBe(false); // untouched defaults remain (glow is off by default)
   });
 });
 

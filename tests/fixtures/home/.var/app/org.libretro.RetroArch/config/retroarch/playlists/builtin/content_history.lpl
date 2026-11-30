@@ -16,6 +16,14 @@
       "core_name": "Other",
       "crc32": "",
       "db_name": "Nintendo - Wii U.lpl"
+    },
+    {
+      "path": "/home/user/roms/snes/Super Mario World (USA).sfc",
+      "label": "",
+      "core_path": "/home/user/.var/app/org.libretro.RetroArch/config/retroarch/cores/snes9x_libretro.so",
+      "core_name": "Snes9x",
+      "crc32": "",
+      "db_name": ""
     }
   ]
 }

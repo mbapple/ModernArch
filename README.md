@@ -50,4 +50,4 @@ Saves `0.png` after load, then presses each `|`-separated key group and saves `1
 
 ## License
 
-MIT
+MIT. Bundles the [Inter](https://rsms.me/inter/) typeface (SIL Open Font License 1.1).

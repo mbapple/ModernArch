@@ -43,6 +43,7 @@ export function App() {
     if (!config) return;
     const vars = themeToCssVars(resolveTheme(config.theme));
     for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+    document.documentElement.dataset.glyphs = resolveTheme(config.theme).glyphs;
   }, [config]);
 
   useEffect(() => {

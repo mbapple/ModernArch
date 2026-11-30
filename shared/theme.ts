@@ -49,6 +49,8 @@ export interface ThemeLayout {
 
 export interface Theme {
   colors: ThemeColors;
+  /** Button hints: filled Xbox colours or white outlines. */
+  glyphs: 'color' | 'outline';
   focus: ThemeFocus;
   hero: ThemeHero;
   layout: ThemeLayout;
@@ -65,17 +67,18 @@ export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartia
 
 const MIDNIGHT: Theme = {
   colors: {
-    bg: '#0b0d12',
-    fg: '#eef0f5',
-    accent: '#5ab0ff',
-    card: '#1a1f2b',
-    cardHi: '#252c3c',
-    favorite: '#ffd25a',
+    bg: '#0c0e13',
+    fg: '#f2f4f8',
+    accent: '#6aa8ff',
+    card: '#171a22',
+    cardHi: '#20242f',
+    favorite: '#ffcf5c',
   },
-  focus: { scale: 1.08, ring: 0.22, glow: true, dimOthers: 0.6, inactiveRowOpacity: 0.45 },
-  hero: { art: 'snap', backdropBlur: 2.5, backdropOpacity: 0.4 },
-  layout: { tileHeight: 8, tileHeightFocused: 14, gridCellHeight: 12, radius: 0.5, uiScale: 1 },
-  fontFamily: "Inter, 'Noto Sans', system-ui, sans-serif",
+  glyphs: 'color',
+  focus: { scale: 1.06, ring: 0.2, glow: false, dimOthers: 0.7, inactiveRowOpacity: 0.55 },
+  hero: { art: 'snap', backdropBlur: 3, backdropOpacity: 0.35 },
+  layout: { tileHeight: 8, tileHeightFocused: 14, gridCellHeight: 12, radius: 0.6, uiScale: 1 },
+  fontFamily: "'Inter Variable', Inter, 'Noto Sans', system-ui, sans-serif",
 };
 
 export const THEME_PRESETS: Record<string, { name: string; theme: Theme }> = {
