@@ -115,6 +115,13 @@ export interface ChangeEntry {
   backup?: string;
 }
 
+export interface RetroArchSettings {
+  values: Record<string, string>;
+  /** Edits are refused while RetroArch runs. */
+  running: boolean;
+  cfgFile: string;
+}
+
 export type EditResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 // ---------- Home rows ----------

@@ -186,7 +186,7 @@ Logs: `~/.local/state/modernarch/` (app log, change log, backups).
 | M4 | Launcher, Sunshine behavior, "Now playing" / return | Stream test on your setup |
 | M5 | `writer` + change log + backups; favorites sync; core association | Tests + log inspection |
 | M6 | Settings: frontend (rows, keybinds…), RetroArch curated + advanced, change-log viewer | — |
-| M7 | Polish: theme editor (presets + per-knob overrides, see §4.8), transitions, sounds (optional), placeholders, docs, release build script | — |
+| M7 | On-screen keyboard (row titles, search, text settings), polish: theme editor (presets + per-knob overrides, see §4.8), transitions, sounds (optional), placeholders, docs, release build script | — |
 
 ## 8. Risks
 

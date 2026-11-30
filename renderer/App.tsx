@@ -7,7 +7,7 @@ import { InputContext } from './input/useActions';
 import { Home } from './screens/Home';
 import { Grid } from './screens/Grid';
 import { OptionsSheet } from './screens/OptionsSheet';
-import { Settings } from './screens/Settings';
+import { Settings } from './screens/settings/Settings';
 
 type Screen = { kind: 'grid'; collection: Collection } | { kind: 'settings' };
 type Sheet = { game: GameEntry; inGrid: boolean };
@@ -61,6 +61,8 @@ export function App() {
       setConfig(next); // optimistic
       try {
         setConfig(await window.modernarch.setConfig(next));
+        window.modernarch.home().then(setRows, () => {});
+        setLibraryVersion((v) => v + 1);
       } catch (e) {
         notify(`Could not save settings: ${(e as Error).message}`);
       }
@@ -190,7 +192,7 @@ export function App() {
       )}
       {top?.kind === 'settings' && (
         <div className="layer" hidden={game.running}>
-          <Settings active={!blocked} onBack={back} notify={notify} />
+          <Settings active={!blocked} config={config} save={(c) => void saveConfig(c)} onBack={back} notify={notify} />
         </div>
       )}
       {sheet && !game.running && (

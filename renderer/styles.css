@@ -578,3 +578,12 @@ html, body, #root {
 .changelog .menu-value { font-size: 0.8rem; }
 .cl-file { color: var(--fg-dim); }
 .cl-time { color: var(--fg-faint); }
+.menu-value.adjustable { flex-direction: row; align-items: center; gap: 0.6rem; }
+.menu-item.focused .menu-value.adjustable { color: var(--fg); }
+.menu-arrow { color: var(--accent); font-weight: 800; font-size: 1.2rem; }
+
+.capture-body { align-items: center; justify-content: center; }
+.capture-prompt { text-align: center; font-size: 1.6rem; color: var(--fg-dim); }
+.capture-count { font-size: 5rem; font-weight: 800; color: var(--accent); margin: 1rem 0; }
+.capture-hint { font-size: 1rem; color: var(--fg-faint); }
+.settings-body .menu { overflow-y: hidden; }

@@ -8,6 +8,7 @@ import type {
   HomeRow,
   LaunchResult,
   LibrarySnapshot,
+  RetroArchSettings,
 } from './types';
 
 /** API exposed to the renderer as `window.modernarch`. */
@@ -30,6 +31,8 @@ export interface ModernArchApi {
   setCore(game: GameEntry, coreId: string | null, scope: 'game' | 'playlist'): Promise<EditResult>;
   changes(): Promise<ChangeEntry[]>;
   revertChange(entry: ChangeEntry): Promise<EditResult>;
+  retroarchSettings(): Promise<RetroArchSettings>;
+  setRetroarchSettings(values: Record<string, string>): Promise<EditResult>;
 }
 
 declare global {

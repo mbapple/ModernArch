@@ -6,7 +6,9 @@ import { loadConfig, saveConfig } from './store/frontendConfig';
 import { buildHomeRows } from './home';
 import { handleFileProtocol, registerSchemePrivileges, toFileUrl } from './protocol';
 import { normalizeConfig } from '../shared/config';
-import type { ChangeEntry, CoreMenu, EditResult, FrontendConfig, GameEntry, HomeRow, LibrarySnapshot } from '../shared/types';
+import type { ChangeEntry, CoreMenu, EditResult, FrontendConfig, GameEntry, HomeRow, LibrarySnapshot, RetroArchSettings } from '../shared/types';
+import fs from 'node:fs';
+import { RetroArchCfg } from './retroarch/cfg';
 import { coreMenu, setCore, toggleFavorite } from './retroarch/edits';
 import { GameController } from './game';
 import { RetroArchWriter } from './retroarch/writer';
@@ -166,6 +168,14 @@ ipcMain.handle('edit:setCore', (_e, g: GameEntry, coreId: string | null, scope: 
   }),
 );
 ipcMain.handle('changes:list', (): ChangeEntry[] => writer.readLog());
+ipcMain.handle('ra:get', async (): Promise<RetroArchSettings> => {
+  const l = await library();
+  const text = fs.existsSync(l.dirs.cfgFile) ? fs.readFileSync(l.dirs.cfgFile, 'utf8') : '';
+  return { values: RetroArchCfg.parse(text).toObject(), running: game.isRunning() || retroArchInstanceRunning(), cfgFile: l.dirs.cfgFile };
+});
+ipcMain.handle('ra:set', (_e, values: Record<string, string>) =>
+  edit((l) => ({ changed: writer.updateCfg(l.dirs.cfgFile, values, 'Changed in ModernArch settings').length })),
+);
 ipcMain.handle('changes:revert', (_e, entry: ChangeEntry) => edit(() => ({ reverted: writer.revertCfg(entry).length })));
 
 app.whenReady().then(async () => {

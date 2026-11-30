@@ -71,8 +71,14 @@ export function gamepadActions(pad: Gamepad, binds: Keybinds['gamepad']): Set<Ac
   return out;
 }
 
+export type CapturedInput = { device: 'gamepad'; input: string } | { device: 'keyboard'; input: string };
+
 export class InputManager {
   private handler: ActionHandler | undefined;
+  private capture?: (c: CapturedInput) => void;
+  private prevButtons = new Set<string>();
+  /** Raw button captured for rebinding: ignore all input until it is released. */
+  private swallow?: string;
   private tracker = new RepeatTracker();
   private raf = 0;
   private wasFocused = true;
@@ -88,6 +94,17 @@ export class InputManager {
 
   setHandler(h: ActionHandler | undefined): void {
     this.handler = h;
+  }
+
+  /**
+   * Delivers the next newly pressed gamepad button or key (instead of an action) — for rebinding.
+   * Buttons already held when capture starts are ignored until released.
+   */
+  captureNext(cb: (c: CapturedInput) => void): () => void {
+    this.capture = cb;
+    return () => {
+      if (this.capture === cb) this.capture = undefined;
+    };
   }
 
   /** Clears the handler only if `h` is still the active one (screens may swap in one commit). */
@@ -115,6 +132,14 @@ export class InputManager {
 
   private onKey = (e: KeyboardEvent) => {
     if (!this.focused()) return;
+    if (this.capture) {
+      if (e.repeat) return;
+      e.preventDefault();
+      const cb = this.capture;
+      this.capture = undefined;
+      cb({ device: 'keyboard', input: e.key });
+      return;
+    }
     const a = this.binds.keyboard[e.key] ?? this.binds.keyboard[e.key.toLowerCase()];
     if (!a) return;
     if (e.repeat && !REPEATING.has(a)) return;
@@ -124,9 +149,28 @@ export class InputManager {
 
   private poll(): void {
     const active = new Set<Action>();
+    const pressed = new Set<string>();
     for (const pad of navigator.getGamepads()) {
       if (!pad || !pad.connected) continue;
       for (const a of gamepadActions(pad, this.binds.gamepad)) active.add(a);
+      pad.buttons.forEach((b, i) => (b.pressed || b.value > 0.5) && pressed.add(String(i)));
+    }
+    const fresh = [...pressed].filter((b) => !this.prevButtons.has(b));
+    this.prevButtons = pressed;
+    if (this.capture) {
+      if (fresh.length && this.focused()) {
+        const cb = this.capture;
+        this.capture = undefined;
+        cb({ device: 'gamepad', input: fresh[0]! });
+        // Swallow this press so it doesn't also trigger its (new) action once binds update.
+        this.swallow = fresh[0];
+      }
+      return;
+    }
+    if (this.swallow !== undefined) {
+      if (pressed.has(this.swallow)) return;
+      this.swallow = undefined;
+      this.tracker.blockHeld(active);
     }
     const focused = this.focused();
     if (!focused) {

@@ -18,6 +18,9 @@ export interface MenuItem {
   disabled?: boolean;
   danger?: boolean;
   onSelect?: () => void;
+  /** Left/right adjust (cycling options, steppers). Shown as ‹ value ›. */
+  onLeft?: () => void;
+  onRight?: () => void;
 }
 
 interface Props {
@@ -28,6 +31,8 @@ interface Props {
   initial?: string;
   className?: string;
   empty?: ReactNode;
+  /** Called with the focused item id whenever focus moves (for restoring position later). */
+  onFocusChange?: (id: string) => void;
 }
 
 const PAGE = 6;
@@ -36,7 +41,7 @@ function selectable(i: MenuItem | undefined): boolean {
   return !!i && !i.section && !i.disabled;
 }
 
-export function Menu({ items, active, onBack, initial, className, empty }: Props) {
+export function Menu({ items, active, onBack, initial, className, empty, onFocusChange }: Props) {
   const firstSelectable = () => {
     const byId = initial ? items.findIndex((i) => i.id === initial && selectable(i)) : -1;
     return byId >= 0 ? byId : Math.max(0, items.findIndex(selectable));
@@ -53,6 +58,9 @@ export function Menu({ items, active, onBack, initial, className, empty }: Props
   useLayoutEffect(() => {
     const el = list.current?.children[index] as HTMLElement | undefined;
     el?.scrollIntoView({ block: 'nearest' });
+    const id = items[index]?.id;
+    if (id !== undefined) onFocusChange?.(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
   const step = (from: number, dir: 1 | -1, count = 1): number => {
@@ -87,6 +95,12 @@ export function Menu({ items, active, onBack, initial, className, empty }: Props
         if (selectable(it)) it!.onSelect?.();
         return;
       }
+      case 'left':
+      case 'right': {
+        const it = items[index];
+        if (!selectable(it)) return;
+        return a === 'left' ? it!.onLeft?.() : it!.onRight?.();
+      }
       case 'back':
         return onBack();
     }
@@ -112,7 +126,13 @@ export function Menu({ items, active, onBack, initial, className, empty }: Props
               <span className="menu-label">{it.label}</span>
               {it.detail && <span className="menu-detail">{it.detail}</span>}
             </span>
-            {it.value !== undefined && <span className="menu-value">{it.value}</span>}
+            {it.value !== undefined && (
+              <span className={`menu-value ${it.onLeft || it.onRight ? 'adjustable' : ''}`}>
+                {(it.onLeft || it.onRight) && i === index && <span className="menu-arrow">‹</span>}
+                <span className="menu-value-text">{it.value}</span>
+                {(it.onLeft || it.onRight) && i === index && <span className="menu-arrow">›</span>}
+              </span>
+            )}
           </div>
         ),
       )}

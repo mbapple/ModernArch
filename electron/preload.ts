@@ -23,6 +23,8 @@ const api: ModernArchApi = {
   setCore: (game, coreId, scope) => ipcRenderer.invoke('edit:setCore', game, coreId, scope),
   changes: () => ipcRenderer.invoke('changes:list'),
   revertChange: (entry) => ipcRenderer.invoke('changes:revert', entry),
+  retroarchSettings: () => ipcRenderer.invoke('ra:get'),
+  setRetroarchSettings: (values) => ipcRenderer.invoke('ra:set', values),
   onLibraryChanged: (cb) => {
     const h = () => cb();
     ipcRenderer.on('library:changed', h);
