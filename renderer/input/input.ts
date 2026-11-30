@@ -81,7 +81,12 @@ export class InputManager {
   private swallow?: string;
   private tracker = new RepeatTracker();
   private raf = 0;
+  private running = false;
   private wasFocused = true;
+  /** Raw text input (on-screen keyboard open): printable keys, Backspace, Enter, Escape. */
+  private textHandler?: (key: string) => void;
+  /** Called for every dispatched action (interface sounds). */
+  private onAction?: (a: Action) => void;
   private binds: Keybinds;
 
   constructor(binds: Keybinds) {
@@ -112,18 +117,64 @@ export class InputManager {
     if (this.handler === h) this.handler = undefined;
   }
 
+  setTextHandler(h: ((key: string) => void) | undefined): void {
+    this.textHandler = h;
+  }
+
+  setActionListener(fn: ((a: Action) => void) | undefined): void {
+    this.onAction = fn;
+  }
+
+  /**
+   * Gamepads are polled once per frame, but only while it can matter: the window is focused and a
+   * gamepad is connected. Otherwise (game running in front, no controller) nothing runs at all.
+   */
   start(): void {
     window.addEventListener('keydown', this.onKey);
-    const loop = () => {
-      this.poll();
-      this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
+    window.addEventListener('focus', this.update);
+    window.addEventListener('blur', this.update);
+    document.addEventListener('visibilitychange', this.update);
+    window.addEventListener('gamepadconnected', this.update);
+    window.addEventListener('gamepaddisconnected', this.update);
+    this.update();
   }
 
   stop(): void {
     window.removeEventListener('keydown', this.onKey);
-    cancelAnimationFrame(this.raf);
+    window.removeEventListener('focus', this.update);
+    window.removeEventListener('blur', this.update);
+    document.removeEventListener('visibilitychange', this.update);
+    window.removeEventListener('gamepadconnected', this.update);
+    window.removeEventListener('gamepaddisconnected', this.update);
+    this.setRunning(false);
+  }
+
+  private update = () => {
+    const pads = navigator.getGamepads().some((p) => p?.connected);
+    const focused = this.focused();
+    if (!focused) this.wasFocused = false; // block held buttons when focus returns
+    this.setRunning(focused && pads);
+  };
+
+  private setRunning(on: boolean): void {
+    if (on === this.running) return;
+    this.running = on;
+    if (on) {
+      const loop = () => {
+        if (!this.running) return;
+        this.poll();
+        this.raf = requestAnimationFrame(loop);
+      };
+      this.raf = requestAnimationFrame(loop);
+    } else {
+      cancelAnimationFrame(this.raf);
+      this.prevButtons.clear();
+    }
+  }
+
+  private dispatch(a: Action): void {
+    this.onAction?.(a);
+    this.handler?.(a);
   }
 
   private focused(): boolean {
@@ -140,11 +191,16 @@ export class InputManager {
       cb({ device: 'keyboard', input: e.key });
       return;
     }
+    if (this.textHandler && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter' || e.key === 'Escape')) {
+      e.preventDefault();
+      this.textHandler(e.key);
+      return;
+    }
     const a = this.binds.keyboard[e.key] ?? this.binds.keyboard[e.key.toLowerCase()];
     if (!a) return;
     if (e.repeat && !REPEATING.has(a)) return;
     e.preventDefault();
-    this.handler?.(a);
+    this.dispatch(a);
   };
 
   private poll(): void {
@@ -181,6 +237,6 @@ export class InputManager {
       this.wasFocused = true;
       this.tracker.blockHeld(active);
     }
-    for (const a of this.tracker.update(active, performance.now())) this.handler?.(a);
+    for (const a of this.tracker.update(active, performance.now())) this.dispatch(a);
   }
 }

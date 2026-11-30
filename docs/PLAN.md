@@ -179,14 +179,14 @@ Logs: `~/.local/state/modernarch/` (app log, change log, backups).
 
 | # | Deliverable | Verifiable by |
 |---|---|---|
-| M0 | Repo setup, plan (this) | — |
-| M1 | Toolchain scaffold; read-only data layer: cfg, lpl, info, thumbnails, title parser | Vitest on fixtures + your real config copy |
-| M2 | Electron shell, focus engine, gamepad/keyboard input, Home rows (read-only) | Runs in dev; first AppImage |
-| M3 | Grid screen, pins, aspect-ratio layout, title subtitles | AppImage on Bazzite |
-| M4 | Launcher, Sunshine behavior, "Now playing" / return | Stream test on your setup |
-| M5 | `writer` + change log + backups; favorites sync; core association | Tests + log inspection |
-| M6 | Settings: frontend (rows, keybinds…), RetroArch curated + advanced, change-log viewer | — |
-| M7 | On-screen keyboard (row titles, search, text settings), polish: theme editor (presets + per-knob overrides, see §4.8), transitions, sounds (optional), placeholders, docs, release build script | — |
+| M0 ✅ | Repo setup, plan (this) | — |
+| M1 ✅ | Toolchain scaffold; read-only data layer: cfg, lpl, info, thumbnails, title parser | Vitest on fixtures + your real config copy |
+| M2 ✅ | Electron shell, focus engine, gamepad/keyboard input, Home rows (read-only) | Runs in dev; first AppImage |
+| M3 ✅ | Grid screen, pins, aspect-ratio layout, title subtitles | AppImage on Bazzite |
+| M4 ✅ | Launcher, Sunshine behavior, "Now playing" / return | Stream test on your setup |
+| M5 ✅ | `writer` + change log + backups; favorites sync; core association | Tests + log inspection |
+| M6 ✅ | Settings: frontend (rows, keybinds…), RetroArch curated + advanced, change-log viewer | — |
+| M7 ✅ | On-screen keyboard (search, row names, text settings), theme controls in Settings (§4.8), transitions, optional interface sounds, placeholders, docs, release scripts, CPU pass | — |
 
 ## 8. Risks
 
@@ -197,3 +197,15 @@ Logs: `~/.local/state/modernarch/` (app log, change log, backups).
   `--no-sandbox` only as a documented fallback.
 - **Focus in KDE Wayland** after a game closes → fullscreen + `focus()`; Game Mode unaffected.
 - I can't run Flatpak RetroArch or Sunshine here, so M4 needs testing on your machine.
+
+## 9. Status and deviations (all milestones done)
+
+- **File watching** was replaced by a fingerprint check (mtimes/sizes of cfg + playlists) when the
+  window regains focus, plus reloads after every game and edit — no watchers or polling.
+- **Theme editor**: knob-by-knob controls live in Settings → Appearance (preset, accent, emphasis,
+  glow, dimming, art, sizes, hint style); arbitrary colours remain a config.json override.
+- **Writer** landed in M4 (needed for `quit_on_close_content`), M5 built on it.
+- **Search** uses the View button and the on-screen keyboard; results keep relevance order.
+- **CPU**: gamepad polling runs only while focused with a pad connected; no backdrop-filter or
+  continuous animations; backdrop blur rendered at quarter resolution; library views memoized in
+  the main process; refetches limited to what a config change can affect.

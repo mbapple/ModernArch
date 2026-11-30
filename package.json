@@ -12,7 +12,10 @@
     "dist": "npm run build && electron-builder --linux AppImage --publish never",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "preversion": "npm test && npm run typecheck",
+    "release:patch": "npm version patch -m 'Release v%s'",
+    "release:minor": "npm version minor -m 'Release v%s'"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.3.0",

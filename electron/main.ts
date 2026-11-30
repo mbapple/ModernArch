@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 import { defaultRetroArchRoot } from './retroarch/paths';
-import { gamesOf, loadLibrary, snapshot, type Library, type ViewOptions } from './retroarch/library';
+import { gamesOf, librarySignature, loadLibrary, snapshot, type Library, type ViewOptions } from './retroarch/library';
 import { loadConfig, saveConfig } from './store/frontendConfig';
 import { buildHomeRows } from './home';
 import { handleFileProtocol, registerSchemePrivileges, toFileUrl } from './protocol';
@@ -10,10 +10,11 @@ import type { ChangeEntry, CoreMenu, EditResult, FrontendConfig, GameEntry, Home
 import fs from 'node:fs';
 import { RetroArchCfg } from './retroarch/cfg';
 import { coreMenu, setCore, toggleFavorite } from './retroarch/edits';
+import { searchGames } from '../shared/search';
 import { GameController } from './game';
 import { RetroArchWriter } from './retroarch/writer';
 import { retroArchInstanceRunning } from './retroarch/launcher';
-import { stateDir } from './store/frontendConfig';
+import { configDir, stateDir } from './store/frontendConfig';
 import { log } from './log';
 import { ensureDisplayEnv } from './displayEnv';
 
@@ -21,6 +22,8 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 
 ensureDisplayEnv();
 registerSchemePrivileges();
+// Keep Chromium lean: no media-key/MPRIS service (RetroArch owns the screen while playing).
+app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService');
 // Headless screenshot runs have no GPU; offscreen software rendering needs this.
 if (process.env.MODERNARCH_SCREENSHOT) app.disableHardwareAcceleration();
 
@@ -70,7 +73,10 @@ const view = (): ViewOptions => ({
 });
 
 async function library(): Promise<Library> {
-  lib ??= await loadLibrary({ root: raRoot() });
+  if (!lib) {
+    lib = await loadLibrary({ root: raRoot() });
+    lib.signature = librarySignature(lib);
+  }
   return lib;
 }
 
@@ -89,6 +95,7 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
       sandbox: true,
       offscreen: shots,
+      spellcheck: false,
     },
   });
   win.once('ready-to-show', () => win.show());
@@ -131,17 +138,52 @@ async function devScreenshots(win: BrowserWindow, dir: string): Promise<void> {
   app.quit();
 }
 
-async function home(): Promise<HomeRow[]> {
+/**
+ * Memoized views of the library: recomputed only when the library is reloaded or one of the view
+ * options that affect entries changes (not on pin/theme/keybind saves).
+ */
+const memo = { lib: undefined as Library | undefined, key: '', snap: undefined as LibrarySnapshot | undefined, games: new Map<string, GameEntry[]>() };
+function memoFor(l: Library) {
+  const key = JSON.stringify([config.kindOverrides, config.thumbnailOrder, config.moveArticles]);
+  if (memo.lib !== l || memo.key !== key) {
+    memo.lib = l;
+    memo.key = key;
+    memo.snap = undefined;
+    memo.games.clear();
+  }
+  return memo;
+}
+async function cachedSnapshot(): Promise<LibrarySnapshot> {
   const l = await library();
-  const v = view();
-  return buildHomeRows(snapshot(l, v), config, (p) => gamesOf(l, p, v));
+  const m = memoFor(l);
+  return (m.snap ??= snapshot(l, view()));
+}
+async function cachedGames(playlist: string): Promise<GameEntry[]> {
+  const l = await library();
+  const m = memoFor(l);
+  let g = m.games.get(playlist);
+  if (!g) m.games.set(playlist, (g = gamesOf(l, playlist, view())));
+  return g;
 }
 
-ipcMain.handle('library:snapshot', async (): Promise<LibrarySnapshot> => snapshot(await library(), view()));
+async function home(): Promise<HomeRow[]> {
+  const snap = await cachedSnapshot();
+  const rows = config.rows.filter((r) => r.type === 'playlist' && r.playlist).map((r) => r.playlist!);
+  const games = new Map(await Promise.all(rows.map(async (p) => [p, await cachedGames(p)] as const)));
+  return buildHomeRows(snap, config, (p) => games.get(p) ?? []);
+}
+
+ipcMain.handle('library:snapshot', (): Promise<LibrarySnapshot> => cachedSnapshot());
 ipcMain.handle('library:games', async (_e, playlist: string): Promise<GameEntry[]> =>
-  gamesOf(await library(), playlist, view()),
+  cachedGames(playlist),
 );
 ipcMain.handle('library:home', home);
+ipcMain.handle('library:search', async (_e, query: string): Promise<GameEntry[]> => {
+  const l = await library();
+  const all: GameEntry[] = [];
+  for (const name of l.playlists.keys()) all.push(...(await cachedGames(name)));
+  return searchGames(all, query);
+});
 ipcMain.handle('library:reload', async (): Promise<HomeRow[]> => {
   lib = undefined;
   return home();
@@ -155,6 +197,12 @@ ipcMain.handle('config:set', async (_e, next: unknown): Promise<FrontendConfig> 
   return config;
 });
 ipcMain.handle('app:quit', () => app.quit());
+ipcMain.handle('app:about', async () => ({
+  version: app.getVersion(),
+  retroarchRoot: raRoot(),
+  configFile: path.join(configDir(), 'config.json'),
+  stateDir: stateDir(),
+}));
 ipcMain.handle('game:launch', (_e, g: GameEntry) => game.launch(g));
 ipcMain.handle('game:stop', () => game.stop());
 ipcMain.handle('game:state', () => game.getState());
@@ -186,6 +234,13 @@ app.whenReady().then(async () => {
   });
   log(`start: ModernArch ${app.getVersion()} | RetroArch root ${raRoot()}`);
   mainWindow = createWindow();
+  // Pick up changes made in RetroArch itself (or elsewhere) when we regain focus — no watchers.
+  mainWindow.on('focus', () => {
+    if (lib && !game.isRunning() && librarySignature(lib) !== lib.signature) {
+      log('library files changed on disk; reloading');
+      libraryChanged();
+    }
+  });
 });
 
 app.on('window-all-closed', () => app.quit());

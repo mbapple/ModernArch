@@ -60,7 +60,10 @@ export function advancedGroupPage(ctx: SettingsCtx, group: string): Page {
     const v = values[k]!;
     const kind = valueKind(v);
     const base: MenuItem = { id: k, label: k, value: v === '' ? '""' : v };
-    if (locked || kind === 'text') return { ...base, detail: kind === 'text' ? 'Text (read-only here)' : undefined, disabled: locked };
+    if (locked) return { ...base, disabled: true };
+    if (kind === 'text') {
+      return { ...base, detail: 'A to edit', onSelect: () => ctx.editText({ title: k, initial: v, onSubmit: (t) => ctx.setRa({ [k]: t }) }) };
+    }
     if (kind === 'bool') {
       const flip = () => ctx.setRa({ [k]: v === 'true' ? 'false' : 'true' });
       return { ...base, onSelect: flip, onLeft: flip, onRight: flip };

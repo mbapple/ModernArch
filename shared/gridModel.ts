@@ -30,12 +30,14 @@ export function sortGames(games: GameEntry[]): GameEntry[] {
   return [...games].sort((a, b) => sortKey(a.title).localeCompare(sortKey(b.title)) || a.label.localeCompare(b.label));
 }
 
-export function buildGridModel(games: GameEntry[], pins: string[], cols: number): GridModel {
+/** `keepOrder`: show games in the given order (search relevance) instead of A–Z. */
+export function buildGridModel(games: GameEntry[], pins: string[], cols: number, keepOrder = false): GridModel {
   const c = Math.max(1, cols);
   const byPath = new Map(games.map((g) => [g.path, g]));
   const pinned = pins.map((p) => byPath.get(p)).filter((g): g is GameEntry => !!g);
   const pinnedSet = new Set(pinned.map((g) => g.path));
-  const rest = sortGames(games.filter((g) => !pinnedSet.has(g.path)));
+  const unpinned = games.filter((g) => !pinnedSet.has(g.path));
+  const rest = keepOrder ? unpinned : sortGames(unpinned);
 
   const rows: GridRow[] = [];
   const pushSection = (section: 'pinned' | 'all', title: string, list: GameEntry[]) => {

@@ -38,4 +38,7 @@ export interface SettingsCtx {
   collections: Collection[];
   ra?: RetroArchSettings;
   setRa: (values: Record<string, string>) => void;
+  about?: { version: string; retroarchRoot: string; configFile: string; stateDir: string };
+  /** Opens the on-screen keyboard. */
+  editText: (req: { title: string; initial?: string; placeholder?: string; onSubmit: (text: string) => void }) => void;
 }

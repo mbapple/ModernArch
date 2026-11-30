@@ -16,10 +16,12 @@ export interface ModernArchApi {
   snapshot(): Promise<LibrarySnapshot>;
   games(playlist: string): Promise<GameEntry[]>;
   home(): Promise<HomeRow[]>;
+  search(query: string): Promise<GameEntry[]>;
   reload(): Promise<HomeRow[]>;
   getConfig(): Promise<FrontendConfig>;
   setConfig(cfg: FrontendConfig): Promise<FrontendConfig>;
   quit(): Promise<void>;
+  about(): Promise<{ version: string; retroarchRoot: string; configFile: string; stateDir: string }>;
   launch(game: GameEntry): Promise<LaunchResult>;
   stopGame(): Promise<void>;
   gameState(): Promise<GameState>;

@@ -83,7 +83,6 @@ img { -webkit-user-drag: none; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(0.5rem); } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(1.5rem); } }
-@keyframes ken-burns { from { transform: scale(1); } to { transform: scale(1.06); } }
 
 /* Shared text styles */
 .label-micro, .hero-kicker, .sheet-kicker, .menu-section {
@@ -131,19 +130,21 @@ img { -webkit-user-drag: none; }
   color: var(--fg);
   padding: 0.2rem var(--s3);
   border-radius: 1rem;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  backdrop-filter: blur(0.6rem);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 
 /* Blurred backdrop: carries the colour of the focused item. */
 .backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 .backdrop img {
   position: absolute;
-  inset: -6%;
-  width: 112%;
-  height: 112%;
+  left: -6%;
+  top: -6%;
+  width: 28%;
+  height: 28%;
   object-fit: cover;
-  filter: blur(var(--backdrop-blur)) saturate(1.3);
+  transform: scale(4);
+  transform-origin: top left;
+  filter: blur(calc(var(--backdrop-blur) / 4)) saturate(1.3);
   opacity: var(--backdrop-opacity);
   animation: fade-in 500ms var(--ease) both;
 }
@@ -187,7 +188,7 @@ img { -webkit-user-drag: none; }
   position: absolute;
   inset: 0;
   filter: brightness(0.72);
-  animation: fade-in 900ms var(--ease) both, ken-burns 6s ease-out both;
+  animation: fade-in 900ms var(--ease) both;
 }
 .backdrop img.xf-in { animation: fade-in 900ms var(--ease) both; }
 
@@ -471,7 +472,6 @@ img { -webkit-user-drag: none; }
   font-weight: 750;
   background: var(--scrim);
   box-shadow: inset 0 0 0 1px var(--line-strong), 0 1rem 3rem rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(1rem);
   animation: fade-in 120ms var(--ease) both;
 }
 
@@ -529,7 +529,6 @@ img { -webkit-user-drag: none; }
   font-weight: 540;
   background: var(--scrim);
   box-shadow: inset 0 0 0 1px var(--line-strong), 0 0.6rem 2rem rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(1rem);
   animation: rise-in 180ms var(--ease) both;
 }
 
@@ -651,3 +650,73 @@ img { -webkit-user-drag: none; }
   * { transition: none !important; animation: none !important; }
 }
 .menu.with-checks .menu-check { display: block; }
+
+/* ==========================================================================
+   On-screen keyboard
+   ========================================================================== */
+.osk-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: end center;
+  padding-bottom: var(--s6);
+  background: rgba(0, 0, 0, 0.6);
+  animation: fade-in 140ms var(--ease) both;
+}
+.osk {
+  width: min(62rem, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s5) var(--s5) 0;
+  border-radius: 1.1rem;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line), 0 1.5rem 4rem rgba(0, 0, 0, 0.55);
+  animation: rise-in 180ms var(--ease) both;
+}
+.osk-title { color: var(--accent); }
+.osk-input {
+  display: flex;
+  align-items: center;
+  min-height: 3.4rem;
+  padding: 0 var(--s4);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-size: var(--t-title);
+  font-weight: 600;
+  white-space: pre;
+  overflow: hidden;
+}
+.osk-input.empty span:first-child { color: var(--fg-3); font-weight: 500; }
+.osk-caret {
+  width: 0.12rem;
+  height: 1.6rem;
+  margin-left: 0.1rem;
+  background: var(--accent);
+  animation: blink 1.1s steps(1) infinite;
+}
+.osk-input.empty .osk-caret { order: -1; margin: 0 0.3rem 0 0; }
+@keyframes blink { 50% { opacity: 0; } }
+.osk-info { min-height: 1.2rem; font-size: var(--t-small); color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osk-keys { display: flex; flex-direction: column; gap: var(--s2); }
+.osk-row { display: flex; gap: var(--s2); }
+.osk-key {
+  flex-basis: 0;
+  height: 3.1rem;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--radius) * 0.85);
+  background: var(--card-hi);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--t-heading);
+  font-weight: 600;
+  color: var(--fg-2);
+  transition: background 100ms var(--ease), color 100ms var(--ease), transform 100ms var(--ease);
+}
+.osk-key.shift, .osk-key.space, .osk-key.back, .osk-key.done { font-size: var(--t-small); }
+.osk-key.on { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.osk-key.done { color: var(--fg); }
+.osk-key.focused { background: var(--accent); color: var(--bg); transform: scale(1.06); box-shadow: none; }
+.osk .hints { background: none; padding-left: 0; padding-right: 0; }

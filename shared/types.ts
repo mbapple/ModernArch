@@ -186,6 +186,8 @@ export interface FrontendConfig {
   pins: Record<string, string[]>;
   theme: ThemeConfig;
   launch: LaunchConfig;
+  /** Interface sounds (off by default). */
+  sounds: boolean;
 }
 
 export interface LaunchConfig {

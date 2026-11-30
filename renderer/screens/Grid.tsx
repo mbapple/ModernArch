@@ -15,6 +15,8 @@ import { Clock } from '../components/Clock';
 
 interface Props {
   collection: Collection;
+  /** Search results: show these instead of loading the collection. */
+  preset?: GameEntry[];
   pins: string[];
   /** Bumped when RetroArch data changed (e.g. after a game); triggers a refetch. */
   libraryVersion: number;
@@ -28,6 +30,7 @@ interface Props {
   onOptions: (g: GameEntry) => void;
   onTogglePin: (g: GameEntry) => void;
   onSettings: () => void;
+  onSearch: () => void;
 }
 
 const ACTION_MOVES: Partial<Record<Action, GridMove>> = {
@@ -53,7 +56,7 @@ function remPx(): number {
   return parseFloat(getComputedStyle(document.documentElement).fontSize) || 20;
 }
 
-export function Grid({ collection, pins, libraryVersion, active, heroArt, cellHeightRem, focusScale, onBack, onLaunch, onOptions, onTogglePin, onSettings }: Props) {
+export function Grid({ collection, preset, pins, libraryVersion, active, heroArt, cellHeightRem, focusScale, onBack, onLaunch, onOptions, onTogglePin, onSettings, onSearch }: Props) {
   const [games, setGames] = useState<GameEntry[]>();
   const [focused, setFocused] = useState<string>();
   const [letter, setLetter] = useState<string>();
@@ -62,12 +65,13 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, cellHe
   const [size, setSize] = useState({ w: 1600, h: 600, rem: 20 });
 
   useEffect(() => {
+    if (preset) return setGames(preset);
     let alive = true;
     window.modernarch.games(collection.name).then((g) => alive && setGames(g));
     return () => {
       alive = false;
     };
-  }, [collection.name, libraryVersion]);
+  }, [collection.name, libraryVersion, preset]);
 
   useLayoutEffect(() => {
     const el = body.current;
@@ -87,7 +91,7 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, cellHe
   const cellW = cellH * aspect;
   const gap = GAP_REM * size.rem;
   const cols = columnsFor(size.w - 2 * PAD_X_REM * size.rem, cellW, gap);
-  const model = useMemo(() => buildGridModel(games ?? [], pins, cols), [games, pins, cols]);
+  const model = useMemo(() => buildGridModel(games ?? [], pins, cols, !!preset), [games, pins, cols, preset]);
 
   // Row geometry for virtualization.
   const geometry = useMemo(() => {
@@ -135,6 +139,7 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, cellHe
   useActions((a) => {
     if (a === 'back') return onBack();
     if (a === 'settings') return onSettings();
+    if (a === 'search') return onSearch();
     if (!focusedGame) return;
     if (a === 'confirm') return onLaunch(focusedGame);
     if (a === 'options') return onOptions(focusedGame);
@@ -169,7 +174,7 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, cellHe
     { glyph: 'A', label: 'Play' },
     { glyph: 'Y', label: pinned ? 'Unpin' : 'Pin' },
     { glyph: 'X', label: 'Options' },
-    { glyph: 'LT', label: 'Letter' },
+    preset ? { glyph: 'View', label: 'Edit search' } : { glyph: 'LT', label: 'Letter' },
     { glyph: 'B', label: 'Back' },
   ];
 

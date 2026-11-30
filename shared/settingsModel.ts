@@ -49,7 +49,9 @@ export function addRow(rows: RowConfig[], type: RowType, playlist?: string): Row
   const ids = new Set(rows.map((r) => r.id));
   let id = `${type}-${n}`;
   while (ids.has(id)) id = `${type}-${++n}`;
-  return [...rows, { id, type, ...(playlist ? { playlist } : {}), ...(type === 'recent' ? { limit: 20 } : {}) }];
+  // Single-playlist rows default to 50 games so a 1000-game console doesn't become one huge row.
+  const limit = type === 'recent' ? 20 : type === 'playlist' ? 50 : undefined;
+  return [...rows, { id, type, ...(playlist ? { playlist } : {}), ...(limit ? { limit } : {}) }];
 }
 
 export function updateRow(rows: RowConfig[], id: string, patch: Partial<RowConfig>): RowConfig[] {

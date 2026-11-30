@@ -100,3 +100,10 @@ describe('image size', () => {
     expect(imageSizeFromBuffer(Buffer.from('not an image at all, really'))).toBeUndefined();
   });
 });
+
+describe('search grids', () => {
+  it('keep the given (relevance) order', () => {
+    const m = buildGridModel([g('Zelda'), g('Banjo'), g('Contra')], [], 5, true);
+    expect(flatOrder(m).map((x) => x.title)).toEqual(['Zelda', 'Banjo', 'Contra']);
+  });
+});

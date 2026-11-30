@@ -37,8 +37,8 @@ describe('rows', () => {
     expect(removeRow(DEFAULT_ROWS, 'consoles').map((r) => r.id)).toEqual(['recent', 'favorites', 'playlists']);
     const added = addRow(addRow(DEFAULT_ROWS, 'playlist', 'Mario'), 'playlist', 'Zelda');
     expect(added.slice(-2)).toEqual([
-      { id: 'playlist-4', type: 'playlist', playlist: 'Mario' },
-      { id: 'playlist-5', type: 'playlist', playlist: 'Zelda' },
+      { id: 'playlist-4', type: 'playlist', playlist: 'Mario', limit: 50 },
+      { id: 'playlist-5', type: 'playlist', playlist: 'Zelda', limit: 50 },
     ]);
     expect(updateRow(DEFAULT_ROWS, 'recent', { limit: 50 })[0]).toEqual({ id: 'recent', type: 'recent', limit: 50 });
   });

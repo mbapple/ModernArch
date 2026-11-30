@@ -25,12 +25,15 @@ interface Props {
   save: (next: FrontendConfig) => void;
   onBack: () => void;
   notify: (m: string) => void;
+  editText: SettingsCtx['editText'];
 }
 
-export function Settings({ active, config, save, onBack, notify }: Props) {
+export function Settings({ active, config, save, onBack, notify, editText }: Props) {
   const [stack, setStack] = useState<PageRef[]>([{ kind: 'main' }]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [ra, setRaState] = useState<RetroArchSettings>();
+  const [about, setAbout] = useState<Awaited<ReturnType<typeof window.modernarch.about>>>();
+  useEffect(() => void window.modernarch.about().then(setAbout), []);
   /** Focused item per page, so going back lands where you were. */
   const focusMemory = useRef(new Map<string, string>());
 
@@ -57,7 +60,7 @@ export function Settings({ active, config, save, onBack, notify }: Props) {
     [notify, loadRa],
   );
 
-  const ctx: SettingsCtx = { config, save, push, pop, notify, collections, ra, setRa: (v) => void setRa(v) };
+  const ctx: SettingsCtx = { config, save, push, pop, notify, collections, ra, setRa: (v) => void setRa(v), editText, about };
 
   if (top.kind === 'changes') return <ChangeLog active={active} onBack={pop} notify={notify} />;
   if (top.kind === 'capture') {
@@ -175,6 +178,10 @@ function mainPage(ctx: SettingsCtx): Page {
     { id: 's-ra', label: 'RetroArch', section: true },
     { id: 'retroarch', label: 'RetroArch settings', detail: 'Quit combo, video, latency, saves…', onSelect: () => push({ kind: 'retroarch' }) },
     { id: 'changes', label: 'Change log', detail: 'Every change ModernArch made to RetroArch files', onSelect: () => push({ kind: 'changes' }) },
+    { id: 's-about', label: 'About', section: true },
+    { id: 'version', label: 'ModernArch', value: ctx.about ? `v${ctx.about.version}` : '…', disabled: true },
+    { id: 'paths', label: 'RetroArch config', detail: ctx.about?.retroarchRoot, disabled: true },
+    { id: 'logs', label: 'Logs, backups & change log', detail: ctx.about?.stateDir, disabled: true },
     { id: 's-app', label: '', section: true },
     {
       id: 'quit',

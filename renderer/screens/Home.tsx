@@ -15,10 +15,11 @@ interface Props {
   onOptions: (tile: Tile) => void;
   onFavorite: (tile: Tile) => void;
   onSettings: () => void;
+  onSearch: () => void;
   heroArt: ThemeHero['art'];
 }
 
-export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettings, heroArt }: Props) {
+export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettings, onSearch, heroArt }: Props) {
   const [focus, setFocus] = useState(initialFocus);
   const list = useRef<HTMLDivElement>(null);
 
@@ -30,6 +31,7 @@ export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettin
   const slide = useSlideshow(tile?.kind === 'collection' && active ? tile.collection.slides : undefined);
 
   useActions((a: Action) => {
+    if (a === 'search') return onSearch();
     if (!tile) return a === 'settings' && onSettings();
     switch (a) {
       case 'confirm':
@@ -70,6 +72,7 @@ export function Home({ rows, active, onActivate, onOptions, onFavorite, onSettin
           { glyph: 'X', label: 'Options' } as Hint,
         ]
       : []),
+    { glyph: 'View', label: 'Search' },
     { glyph: 'Start', label: 'Settings' },
   ];
 

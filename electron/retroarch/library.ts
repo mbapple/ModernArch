@@ -3,6 +3,7 @@
  * IPC-facing shapes in shared/types.
  */
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { RetroArchCfg } from './cfg';
@@ -41,6 +42,8 @@ export interface Library {
   aspects: AspectCache;
   /** Play stats keyed by content file stem. */
   runtime: Map<string, RuntimeEntry>;
+  /** Fingerprint of source files at load time (see librarySignature). */
+  signature?: string;
   /** Lazily built: content path → first playlist entry containing it. */
   pathIndex?: Map<string, { pl: Playlist; item: PlaylistItem }>;
   warnings: string[];
@@ -409,3 +412,27 @@ export function gamesOf(lib: Library, playlist: string, view: ViewOptions = {}):
 }
 
 export { toHostPath };
+
+/**
+ * Cheap fingerprint of the files the library was built from (mtimes + sizes). Compared when the
+ * window regains focus so edits made in RetroArch itself show up without any polling or watchers.
+ */
+export function librarySignature(lib: Library): string {
+  const files = [
+    lib.dirs.cfgFile,
+    lib.dirs.playlists,
+    ...[...lib.playlists.values()].map((p) => p.file),
+    lib.history?.file ?? lib.dirs.historyFiles[0]!,
+    lib.favorites?.file ?? lib.dirs.favoritesFiles[0]!,
+  ];
+  return files
+    .map((f) => {
+      try {
+        const st = fsSync.statSync(f);
+        return `${st.mtimeMs}:${st.size}`;
+      } catch {
+        return '-';
+      }
+    })
+    .join('|');
+}

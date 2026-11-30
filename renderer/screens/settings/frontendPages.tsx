@@ -106,6 +106,17 @@ export function rowPage(ctx: SettingsCtx, id: string): Page {
     title: rowTitle(r),
     subtitle: ROW_TYPE_LABEL[r.type],
     items: [
+      {
+        id: 'rename',
+        label: 'Rename',
+        value: rowTitle(r),
+        onSelect: () =>
+          ctx.editText({
+            title: 'Row name',
+            initial: rowTitle(r),
+            onSubmit: (t) => setRows(updateRow(config.rows, id, { title: t.trim() || undefined })),
+          }),
+      },
       { id: 'up', label: 'Move up', disabled: i === 0, onSelect: () => setRows(moveRow(config.rows, id, -1)) },
       { id: 'down', label: 'Move down', disabled: i === config.rows.length - 1, onSelect: () => setRows(moveRow(config.rows, id, 1)) },
       ...(r.type === 'consoles' || r.type === 'playlists'
@@ -301,6 +312,8 @@ export function appearancePage(ctx: SettingsCtx): Page {
         save({ ...config, thumbnailOrder: v.split(',') as ThumbnailKind[] }),
       'Falls back to other art when missing'),
       choice('articles', '“Zelda, The” → “The Zelda”', ON_OFF, config.moveArticles, (v) => save({ ...config, moveArticles: v })),
+      { id: 's-sound', label: 'Sound', section: true },
+      choice('sounds', 'Interface sounds', ON_OFF, config.sounds, (v) => save({ ...config, sounds: v })),
       {
         id: 'resetTheme',
         label: 'Reset appearance',

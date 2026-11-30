@@ -65,6 +65,7 @@ export function defaultConfig(): FrontendConfig {
     pins: {},
     theme: structuredClone(DEFAULT_THEME_CONFIG),
     launch: { appendConfig: {}, ensureQuitOnClose: true },
+    sounds: false,
   };
 }
 
@@ -97,6 +98,7 @@ export function normalizeConfig(raw: unknown): FrontendConfig {
     kindOverrides: isObj(raw.kindOverrides) ? (raw.kindOverrides as FrontendConfig['kindOverrides']) : {},
     pins: isObj(raw.pins) ? (raw.pins as FrontendConfig['pins']) : {},
     theme: normalizeThemeConfig(raw.theme),
+    sounds: typeof raw.sounds === 'boolean' ? raw.sounds : false,
     launch: {
       appendConfig:
         isObj(raw.launch) && isObj(raw.launch.appendConfig)

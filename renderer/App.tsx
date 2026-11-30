@@ -8,8 +8,17 @@ import { Home } from './screens/Home';
 import { Grid } from './screens/Grid';
 import { OptionsSheet } from './screens/OptionsSheet';
 import { Settings } from './screens/settings/Settings';
+import { Keyboard } from './components/Keyboard';
+import { playForAction } from './sound';
 
-type Screen = { kind: 'grid'; collection: Collection } | { kind: 'settings' };
+/** Grids show a collection, or search results (`games` + `query`). */
+type Screen = { kind: 'grid'; collection: Collection; games?: GameEntry[]; query?: string } | { kind: 'settings' };
+export interface TextRequest {
+  title: string;
+  initial?: string;
+  placeholder?: string;
+  onSubmit: (text: string) => void;
+}
 type Sheet = { game: GameEntry; inGrid: boolean };
 
 export function App() {
@@ -18,10 +27,16 @@ export function App() {
   const [error, setError] = useState<string>();
   const [toast, setToast] = useState<string>();
   const [stack, setStack] = useState<Screen[]>([]);
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
   const [game, setGame] = useState<GameState>({ running: false });
   const [libraryVersion, setLibraryVersion] = useState(0);
   const launching = useRef(false);
   const [sheet, setSheet] = useState<Sheet>();
+  /** On-screen keyboard request (search, rename, text settings). */
+  const [keyboard, setKeyboard] = useState<(TextRequest & { search?: boolean }) | undefined>();
+  const [searchInfo, setSearchInfo] = useState<string>();
+  const searchTimer = useRef<number>(undefined);
   const toastTimer = useRef<number>(undefined);
 
   // One input manager for the app's lifetime: recreating it would forget which buttons are held
@@ -37,6 +52,9 @@ export function App() {
   useEffect(() => {
     if (input && config) input.setBinds(config.keybinds);
   }, [input, config]);
+  useEffect(() => {
+    input?.setActionListener(config?.sounds ? playForAction : undefined);
+  }, [input, config?.sounds]);
 
   // Theme → CSS custom properties on <html>.
   useEffect(() => {
@@ -57,13 +75,19 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToast(undefined), 2200);
   }, []);
 
+  const configRef = useRef<FrontendConfig>(undefined);
+  configRef.current = config;
   const saveConfig = useCallback(
     async (next: FrontendConfig) => {
+      const prev = configRef.current;
       setConfig(next); // optimistic
       try {
         setConfig(await window.modernarch.setConfig(next));
-        window.modernarch.home().then(setRows, () => {});
-        setLibraryVersion((v) => v + 1);
+        // Refetch only what the change can affect (pins/theme/keybinds affect neither).
+        const same = (k: keyof FrontendConfig) => JSON.stringify(prev?.[k]) === JSON.stringify(next[k]);
+        const entries = !same('thumbnailOrder') || !same('moveArticles') || !same('kindOverrides');
+        if (entries || !same('rows') || !same('hideEmptyRows')) window.modernarch.home().then(setRows, () => {});
+        if (entries) setLibraryVersion((v) => v + 1);
       } catch (e) {
         notify(`Could not save settings: ${(e as Error).message}`);
       }
@@ -98,6 +122,14 @@ export function App() {
     });
     const offLib = window.modernarch.onLibraryChanged(() => {
       setLibraryVersion((v) => v + 1);
+      // Search result grids hold their games; refresh them too.
+      for (const x of stackRef.current) {
+        if (x.kind !== 'grid' || !x.query) continue;
+        const q = x.query;
+        void window.modernarch.search(q).then((games) =>
+          setStack((cur) => cur.map((y) => (y.kind === 'grid' && y.query === q ? { ...y, games, collection: { ...y.collection, count: games.length } } : y))),
+        );
+      }
       window.modernarch.home().then(setRows, () => {});
     });
     return () => {
@@ -142,6 +174,55 @@ export function App() {
   const onFavorite = useCallback((t: Tile) => t.kind === 'game' && void toggleFavorite(t.game), [toggleFavorite]);
   const onHomeOptions = useCallback((t: Tile) => t.kind === 'game' && setSheet({ game: t.game, inGrid: false }), []);
   const onGridOptions = useCallback((g: GameEntry) => setSheet({ game: g, inGrid: true }), []);
+  // ---- Search ----
+  const showResults = useCallback(async (query: string, replace: boolean) => {
+    const games = await window.modernarch.search(query);
+    const collection: Collection = {
+      name: `search:${query}`,
+      displayName: `“${query}”`,
+      manufacturer: 'Search',
+      kind: 'playlist',
+      count: games.length,
+      slides: [],
+    };
+    setStack((st) => {
+      const screen: Screen = { kind: 'grid', collection, games, query };
+      const topIsSearch = st[st.length - 1]?.kind === 'grid' && !!(st[st.length - 1] as Extract<Screen, { kind: 'grid' }>).query;
+      return replace && topIsSearch ? [...st.slice(0, -1), screen] : [...st, screen];
+    });
+  }, []);
+  const openSearch = useCallback(
+    (initial = '') => {
+      setSearchInfo(undefined);
+      setKeyboard({
+        title: 'Search games',
+        initial,
+        placeholder: 'Type a game name',
+        search: true,
+        onSubmit: (q) => {
+          setKeyboard(undefined);
+          if (q.trim()) void showResults(q.trim(), !!initial);
+        },
+      });
+    },
+    [showResults],
+  );
+  const onSearchChange = useCallback((q: string) => {
+    window.clearTimeout(searchTimer.current);
+    if (!q.trim()) return setSearchInfo(undefined);
+    searchTimer.current = window.setTimeout(async () => {
+      const r = await window.modernarch.search(q.trim());
+      setSearchInfo(
+        r.length === 0
+          ? 'No matches'
+          : `${r.length === 300 ? '300+' : r.length} ${r.length === 1 ? 'game' : 'games'} · ${r.slice(0, 3).map((g) => g.title).join(', ')}${r.length > 3 ? '…' : ''}`,
+      );
+    }, 180);
+  }, []);
+  const editText = useCallback((req: TextRequest) => {
+    setKeyboard({ ...req, onSubmit: (t) => { setKeyboard(undefined); req.onSubmit(t); } });
+  }, []);
+
   const onSettings = useCallback(() => setStack((s) => (s.some((x) => x.kind === 'settings') ? s : [...s, { kind: 'settings' }])), []);
   const back = useCallback(() => setStack((s) => s.slice(0, -1)), []);
 
@@ -152,7 +233,7 @@ export function App() {
   const heroArt = theme.hero.art;
   const top = stack[stack.length - 1];
   // Exactly one thing takes input: Now playing > options sheet > top screen.
-  const blocked = game.running || !!sheet;
+  const blocked = game.running || !!sheet || !!keyboard;
   const gridIndex = stack.findLastIndex((x) => x.kind === 'grid');
   const grid = gridIndex >= 0 ? (stack[gridIndex] as Extract<Screen, { kind: 'grid' }>) : undefined;
 
@@ -171,6 +252,7 @@ export function App() {
             onOptions={onHomeOptions}
             onFavorite={onFavorite}
             onSettings={onSettings}
+            onSearch={() => openSearch()}
             heroArt={heroArt}
           />
         )}
@@ -180,7 +262,8 @@ export function App() {
           <Grid
             key={grid.collection.name}
             collection={grid.collection}
-            pins={config.pins[grid.collection.name] ?? []}
+            preset={grid.games}
+            pins={grid.query ? [] : (config.pins[grid.collection.name] ?? [])}
             libraryVersion={libraryVersion}
             active={top === grid && !blocked}
             heroArt={heroArt}
@@ -191,12 +274,13 @@ export function App() {
             onOptions={onGridOptions}
             onTogglePin={togglePin}
             onSettings={onSettings}
+            onSearch={() => openSearch(grid.query ?? '')}
           />
         </div>
       )}
       {top?.kind === 'settings' && (
         <div className="layer" hidden={game.running}>
-          <Settings active={!blocked} config={config} save={(c) => void saveConfig(c)} onBack={back} notify={notify} />
+          <Settings active={!blocked} config={config} save={(c) => void saveConfig(c)} onBack={back} notify={notify} editText={editText} />
         </div>
       )}
       {sheet && !game.running && (
@@ -218,6 +302,20 @@ export function App() {
               togglePin(sheet.game);
             }}
             notify={notify}
+          />
+        </div>
+      )}
+      {keyboard && !game.running && (
+        <div className="layer">
+          <Keyboard
+            title={keyboard.title}
+            initial={keyboard.initial}
+            placeholder={keyboard.placeholder}
+            active
+            info={keyboard.search ? searchInfo : undefined}
+            onChange={keyboard.search ? onSearchChange : undefined}
+            onSubmit={keyboard.onSubmit}
+            onCancel={() => setKeyboard(undefined)}
           />
         </div>
       )}
