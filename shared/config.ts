@@ -66,6 +66,7 @@ export function defaultConfig(): FrontendConfig {
     theme: structuredClone(DEFAULT_THEME_CONFIG),
     launch: { appendConfig: {}, ensureQuitOnClose: true },
     sounds: false,
+    soundVolume: 0.7,
   };
 }
 
@@ -99,6 +100,10 @@ export function normalizeConfig(raw: unknown): FrontendConfig {
     pins: isObj(raw.pins) ? (raw.pins as FrontendConfig['pins']) : {},
     theme: normalizeThemeConfig(raw.theme),
     sounds: typeof raw.sounds === 'boolean' ? raw.sounds : false,
+    soundVolume:
+      typeof raw.soundVolume === 'number' && Number.isFinite(raw.soundVolume)
+        ? Math.min(1, Math.max(0, raw.soundVolume))
+        : d.soundVolume,
     launch: {
       appendConfig:
         isObj(raw.launch) && isObj(raw.launch.appendConfig)

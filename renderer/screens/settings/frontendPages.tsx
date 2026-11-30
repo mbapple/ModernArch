@@ -21,6 +21,7 @@ import {
 } from '../../../shared/settingsModel';
 import type { Action, CollectionKind, RowType, ThumbnailKind } from '../../../shared/types';
 import type { Page, SettingsCtx } from './types';
+import { playForAction, setSoundVolume } from '../../sound';
 
 /** A left/right/A-cycled option row. */
 export function choice<T>(
@@ -255,6 +256,8 @@ const GRID_SIZE: Option<number>[] = [
   { value: 12, label: 'Medium' },
   { value: 15, label: 'Large' },
 ];
+/** 10%–100% in 10% steps (0.1–1.0). */
+const VOLUME: Option<number>[] = Array.from({ length: 10 }, (_, i) => ({ value: (i + 1) / 10, label: `${(i + 1) * 10}%` }));
 const THUMB_ORDERS: Option<string>[] = [
   { value: 'boxart,title,snap', label: 'Box art' },
   { value: 'title,snap,boxart', label: 'Title screen' },
@@ -314,6 +317,15 @@ export function appearancePage(ctx: SettingsCtx): Page {
       choice('articles', '“Zelda, The” → “The Zelda”', ON_OFF, config.moveArticles, (v) => save({ ...config, moveArticles: v })),
       { id: 's-sound', label: 'Sound', section: true },
       choice('sounds', 'Interface sounds', ON_OFF, config.sounds, (v) => save({ ...config, sounds: v })),
+      {
+        ...choice('soundVolume', 'Volume', VOLUME, nearest(VOLUME, config.soundVolume), (v) => {
+          // Apply immediately and preview at the new level.
+          setSoundVolume(v);
+          playForAction('confirm');
+          save({ ...config, soundVolume: v });
+        }),
+        ...(config.sounds ? {} : { disabled: true, onLeft: undefined, onRight: undefined, onSelect: undefined }),
+      },
       {
         id: 'resetTheme',
         label: 'Reset appearance',

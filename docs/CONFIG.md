@@ -60,7 +60,8 @@ ModernArch never writes RetroArch files from this config except where noted.
     "appendConfig": {}
   },
 
-  // Interface sounds.
-  "sounds": false
+  // Interface sounds and their volume (0–1; perceptual curve, 0.7 default).
+  "sounds": false,
+  "soundVolume": 0.7
 }
 ```

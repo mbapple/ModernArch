@@ -9,7 +9,7 @@ import { Grid } from './screens/Grid';
 import { OptionsSheet } from './screens/OptionsSheet';
 import { Settings } from './screens/settings/Settings';
 import { Keyboard } from './components/Keyboard';
-import { playForAction } from './sound';
+import { playForAction, setSoundVolume } from './sound';
 
 /** Grids show a collection, or search results (`games` + `query`). */
 type Screen = { kind: 'grid'; collection: Collection; games?: GameEntry[]; query?: string } | { kind: 'settings' };
@@ -55,6 +55,9 @@ export function App() {
   useEffect(() => {
     input?.setActionListener(config?.sounds ? playForAction : undefined);
   }, [input, config?.sounds]);
+  useEffect(() => {
+    if (config) setSoundVolume(config.soundVolume);
+  }, [config?.soundVolume]);
 
   // Theme → CSS custom properties on <html>.
   useEffect(() => {

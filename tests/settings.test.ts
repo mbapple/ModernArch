@@ -89,3 +89,13 @@ describe('advanced values', () => {
     expect(stepValue('0.5', 1)).toBe('0.6');
   });
 });
+
+describe('sound volume config', async () => {
+  const { normalizeConfig, defaultConfig } = await import('../shared/config');
+  it('defaults to 70% and clamps bad values', () => {
+    expect(defaultConfig().soundVolume).toBe(0.7);
+    expect(normalizeConfig({ soundVolume: 3 }).soundVolume).toBe(1);
+    expect(normalizeConfig({ soundVolume: -1 }).soundVolume).toBe(0);
+    expect(normalizeConfig({ soundVolume: 'loud' }).soundVolume).toBe(0.7);
+  });
+});

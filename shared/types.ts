@@ -188,6 +188,8 @@ export interface FrontendConfig {
   launch: LaunchConfig;
   /** Interface sounds (off by default). */
   sounds: boolean;
+  /** Interface sound volume, 0–1. */
+  soundVolume: number;
 }
 
 export interface LaunchConfig {
