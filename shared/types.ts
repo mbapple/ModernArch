@@ -84,6 +84,39 @@ export type LaunchResult =
   | { ok: true; coreName?: string; coreSource?: 'associated' | 'installed-by-id' | 'compatible'; notes?: string[] }
   | { ok: false; error: string };
 
+// ---------- Editing ----------
+
+export interface CoreOption {
+  id: string;
+  displayName: string;
+  /** Supports this game (database or extension match). */
+  compatible: boolean;
+  experimental: boolean;
+}
+
+export interface CoreMenu {
+  /** Core set on the game itself, if any. */
+  gameCore?: { id: string; name: string };
+  /** The playlist's default core, if any. */
+  playlistDefault?: { id: string; name: string };
+  /** The game's own playlist (for "set as default"); undefined for history/favorites-only entries. */
+  playlist?: string;
+  options: CoreOption[];
+}
+
+export interface ChangeEntry {
+  ts: string;
+  kind: 'cfg' | 'playlist';
+  file: string;
+  key: string;
+  old: string | null;
+  new: string | null;
+  reason: string;
+  backup?: string;
+}
+
+export type EditResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
 // ---------- Home rows ----------
 
 export type RowType = 'recent' | 'favorites' | 'consoles' | 'playlists' | 'playlist';

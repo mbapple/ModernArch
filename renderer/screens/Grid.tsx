@@ -23,6 +23,7 @@ interface Props {
   onLaunch: (g: GameEntry) => void;
   onOptions: (g: GameEntry) => void;
   onTogglePin: (g: GameEntry) => void;
+  onSettings: () => void;
 }
 
 const ACTION_MOVES: Partial<Record<Action, GridMove>> = {
@@ -54,7 +55,7 @@ function cssRem(name: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-export function Grid({ collection, pins, libraryVersion, active, heroArt, onBack, onLaunch, onOptions, onTogglePin }: Props) {
+export function Grid({ collection, pins, libraryVersion, active, heroArt, onBack, onLaunch, onOptions, onTogglePin, onSettings }: Props) {
   const [games, setGames] = useState<GameEntry[]>();
   const [focused, setFocused] = useState<string>();
   const [letter, setLetter] = useState<string>();
@@ -127,6 +128,7 @@ export function Grid({ collection, pins, libraryVersion, active, heroArt, onBack
 
   useActions((a) => {
     if (a === 'back') return onBack();
+    if (a === 'settings') return onSettings();
     if (!focusedGame) return;
     if (a === 'confirm') return onLaunch(focusedGame);
     if (a === 'options') return onOptions(focusedGame);

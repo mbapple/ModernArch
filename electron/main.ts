@@ -6,7 +6,8 @@ import { loadConfig, saveConfig } from './store/frontendConfig';
 import { buildHomeRows } from './home';
 import { handleFileProtocol, registerSchemePrivileges, toFileUrl } from './protocol';
 import { normalizeConfig } from '../shared/config';
-import type { FrontendConfig, GameEntry, HomeRow, LibrarySnapshot } from '../shared/types';
+import type { ChangeEntry, CoreMenu, EditResult, FrontendConfig, GameEntry, HomeRow, LibrarySnapshot } from '../shared/types';
+import { coreMenu, setCore, toggleFavorite } from './retroarch/edits';
 import { GameController } from './game';
 import { RetroArchWriter } from './retroarch/writer';
 import { retroArchInstanceRunning } from './retroarch/launcher';
@@ -25,20 +26,36 @@ let config: FrontendConfig;
 let lib: Library | undefined;
 let mainWindow: BrowserWindow | undefined;
 
+const writer = new RetroArchWriter({
+  stateDir: stateDir(),
+  // Our own child, or a RetroArch the user opened separately.
+  isRetroArchRunning: () => game.isRunning() || retroArchInstanceRunning(),
+});
+
+/** After any write: drop the cached library and tell the renderer to refresh. */
+function libraryChanged(): void {
+  lib = undefined;
+  mainWindow?.webContents.send('library:changed');
+}
+
+async function edit<T extends object>(fn: (l: Library) => T): Promise<EditResult<T>> {
+  try {
+    const out = fn(await library());
+    libraryChanged();
+    return { ok: true, ...out };
+  } catch (e) {
+    log(`edit failed: ${(e as Error).message}`);
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 const game: GameController = new GameController({
   library: () => library(),
   appendConfig: () => config.launch.appendConfig,
   ensureQuitOnClose: () => config.launch.ensureQuitOnClose,
-  writer: new RetroArchWriter({
-    stateDir: stateDir(),
-    // Our own child, or a RetroArch the user opened separately.
-    isRetroArchRunning: () => game?.isRunning() || retroArchInstanceRunning(),
-  }),
+  writer,
   window: () => mainWindow,
-  onLibraryChanged: () => {
-    lib = undefined; // history + runtime logs changed
-    mainWindow?.webContents.send('library:changed');
-  },
+  onLibraryChanged: libraryChanged, // history + runtime logs changed
 });
 
 const raRoot = () => process.env.MODERNARCH_RA_ROOT || config.retroarchRoot || defaultRetroArchRoot();
@@ -139,6 +156,17 @@ ipcMain.handle('app:quit', () => app.quit());
 ipcMain.handle('game:launch', (_e, g: GameEntry) => game.launch(g));
 ipcMain.handle('game:stop', () => game.stop());
 ipcMain.handle('game:state', () => game.getState());
+ipcMain.handle('edit:favorite', (_e, g: GameEntry) => edit((l) => toggleFavorite(l, writer, g)));
+ipcMain.handle('edit:coreMenu', async (_e, g: GameEntry): Promise<CoreMenu> => coreMenu(await library(), g));
+ipcMain.handle('edit:setCore', (_e, g: GameEntry, coreId: string | null, scope: 'game' | 'playlist') =>
+  edit((l) => {
+    const core = coreId ? l.cores.get(coreId) : null;
+    if (coreId && !core) throw new Error(`Core not installed: ${coreId}`);
+    return { changed: setCore(l, writer, g, { core: core ?? null, scope }) };
+  }),
+);
+ipcMain.handle('changes:list', (): ChangeEntry[] => writer.readLog());
+ipcMain.handle('changes:revert', (_e, entry: ChangeEntry) => edit(() => ({ reverted: writer.revertCfg(entry).length })));
 
 app.whenReady().then(async () => {
   config = await loadConfig();

@@ -18,6 +18,11 @@ const api: ModernArchApi = {
     ipcRenderer.on('game:state', h);
     return () => ipcRenderer.removeListener('game:state', h);
   },
+  toggleFavorite: (game) => ipcRenderer.invoke('edit:favorite', game),
+  coreMenu: (game) => ipcRenderer.invoke('edit:coreMenu', game),
+  setCore: (game, coreId, scope) => ipcRenderer.invoke('edit:setCore', game, coreId, scope),
+  changes: () => ipcRenderer.invoke('changes:list'),
+  revertChange: (entry) => ipcRenderer.invoke('changes:revert', entry),
   onLibraryChanged: (cb) => {
     const h = () => cb();
     ipcRenderer.on('library:changed', h);

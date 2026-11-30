@@ -13,6 +13,8 @@ import { RetroArchCfg } from './cfg';
 
 export interface ChangeLogEntry {
   ts: string;
+  /** cfg: key/value file (revertible per key). playlist: whole-file JSON edit. */
+  kind: 'cfg' | 'playlist';
   file: string;
   key: string;
   old: string | null;
@@ -48,15 +50,16 @@ export class RetroArchWriter {
   }
 
   /** Applies key/value changes to a retroarch.cfg-format file. Returns the changes made. */
-  updateCfg(file: string, values: Record<string, string>, reason: string): ChangeLogEntry[] {
+  /** Applies key/value changes to a retroarch.cfg-format file (null deletes). Returns the changes made. */
+  updateCfg(file: string, values: Record<string, string | null>, reason: string): ChangeLogEntry[] {
     if (this.o.isRetroArchRunning()) throw new RetroArchBusyError();
     const original = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     const cfg = RetroArchCfg.parse(original);
     const changes = Object.entries(values)
-      .map(([k, v]) => cfg.set(k, v))
+      .map(([k, v]) => (v === null ? cfg.delete(k) : cfg.set(k, v)))
       .filter((c): c is NonNullable<typeof c> => c !== null);
     if (changes.length === 0) return [];
-    return this.commit(file, original, cfg.serialize(), reason, changes.map((c) => ({ key: c.key, old: c.old ?? null, new: c.new ?? null })));
+    return this.commit('cfg', file, original, cfg.serialize(), reason, changes.map((c) => ({ key: c.key, old: c.old ?? null, new: c.new ?? null })));
   }
 
   /** Replaces a whole file (e.g. a playlist) with the given content; `changes` describe it for the log. */
@@ -64,10 +67,11 @@ export class RetroArchWriter {
     if (this.o.isRetroArchRunning()) throw new RetroArchBusyError();
     const original = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     if (original === content) return [];
-    return this.commit(file, original, content, reason, changes);
+    return this.commit('playlist', file, original, content, reason, changes);
   }
 
   private commit(
+    kind: ChangeLogEntry['kind'],
     file: string,
     original: string,
     next: string,
@@ -89,7 +93,7 @@ export class RetroArchWriter {
     fs.renameSync(tmp, file);
 
     const ts = now.toISOString();
-    const entries: ChangeLogEntry[] = changes.map((c) => ({ ts, file, ...c, reason, backup }));
+    const entries: ChangeLogEntry[] = changes.map((c) => ({ ts, kind, file, ...c, reason, backup }));
     fs.mkdirSync(this.o.stateDir, { recursive: true });
     fs.appendFileSync(this.changeLogFile, entries.map((e) => JSON.stringify(e)).join('\n') + '\n');
     return entries;
@@ -113,6 +117,12 @@ export class RetroArchWriter {
     return dest;
   }
 
+  /** Undo one cfg change by writing its old value back (itself logged). */
+  revertCfg(entry: Pick<ChangeLogEntry, 'kind' | 'file' | 'key' | 'old'>): ChangeLogEntry[] {
+    if (entry.kind !== 'cfg') throw new Error('Only settings changes can be reverted here');
+    return this.updateCfg(entry.file, { [entry.key]: entry.old }, `Revert ${entry.key}`);
+  }
+
   /** Recent change-log entries, newest first. */
   readLog(limit = 200): ChangeLogEntry[] {
     try {
@@ -120,7 +130,10 @@ export class RetroArchWriter {
       return lines
         .slice(-limit)
         .reverse()
-        .map((l) => JSON.parse(l) as ChangeLogEntry);
+        .map((l) => {
+          const e = JSON.parse(l) as Partial<ChangeLogEntry>;
+          return { ...e, kind: e.kind ?? 'cfg' } as ChangeLogEntry; // entries before kinds existed were cfg
+        });
     } catch {
       return [];
     }

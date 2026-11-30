@@ -6,8 +6,11 @@ import { InputManager } from './input/input';
 import { InputContext } from './input/useActions';
 import { Home } from './screens/Home';
 import { Grid } from './screens/Grid';
+import { OptionsSheet } from './screens/OptionsSheet';
+import { Settings } from './screens/Settings';
 
-type Screen = { kind: 'grid'; collection: Collection };
+type Screen = { kind: 'grid'; collection: Collection } | { kind: 'settings' };
+type Sheet = { game: GameEntry; inGrid: boolean };
 
 export function App() {
   const [config, setConfig] = useState<FrontendConfig>();
@@ -18,6 +21,7 @@ export function App() {
   const [game, setGame] = useState<GameState>({ running: false });
   const [libraryVersion, setLibraryVersion] = useState(0);
   const launching = useRef(false);
+  const [sheet, setSheet] = useState<Sheet>();
   const toastTimer = useRef<number>(undefined);
 
   // One input manager for the app's lifetime: recreating it would forget which buttons are held
@@ -116,7 +120,14 @@ export function App() {
     },
     [notify],
   );
-  const options = useCallback(() => notify('Game options arrive in M5'), [notify]);
+  const toggleFavorite = useCallback(
+    async (g: GameEntry) => {
+      const r = await window.modernarch.toggleFavorite(g);
+      if (!r.ok) return notify(r.error);
+      notify(r.favorite ? `Added ${g.title} to Favorites` : `Removed ${g.title} from Favorites`);
+    },
+    [notify],
+  );
 
   const onActivate = useCallback(
     (t: Tile) => {
@@ -125,8 +136,10 @@ export function App() {
     },
     [launch],
   );
-  const onFavorite = useCallback(() => notify('Favorites sync arrives in M5'), [notify]);
-  const onSettings = useCallback(() => notify('Settings arrive in M6'), [notify]);
+  const onFavorite = useCallback((t: Tile) => t.kind === 'game' && void toggleFavorite(t.game), [toggleFavorite]);
+  const onHomeOptions = useCallback((t: Tile) => t.kind === 'game' && setSheet({ game: t.game, inGrid: false }), []);
+  const onGridOptions = useCallback((g: GameEntry) => setSheet({ game: g, inGrid: true }), []);
+  const onSettings = useCallback(() => setStack((s) => (s.some((x) => x.kind === 'settings') ? s : [...s, { kind: 'settings' }])), []);
   const back = useCallback(() => setStack((s) => s.slice(0, -1)), []);
 
   if (error) return <div className="fatal">{error}</div>;
@@ -134,6 +147,10 @@ export function App() {
 
   const heroArt = resolveTheme(config.theme).hero.art;
   const top = stack[stack.length - 1];
+  // Exactly one thing takes input: Now playing > options sheet > top screen.
+  const blocked = game.running || !!sheet;
+  const gridIndex = stack.findLastIndex((x) => x.kind === 'grid');
+  const grid = gridIndex >= 0 ? (stack[gridIndex] as Extract<Screen, { kind: 'grid' }>) : undefined;
 
   return (
     <InputContext.Provider value={input}>
@@ -145,28 +162,56 @@ export function App() {
         ) : (
           <Home
             rows={rows}
-            active={!top && !game.running}
+            active={!top && !blocked}
             onActivate={onActivate}
-            onOptions={options}
+            onOptions={onHomeOptions}
             onFavorite={onFavorite}
             onSettings={onSettings}
             heroArt={heroArt}
           />
         )}
       </div>
-      {top?.kind === 'grid' && (
-        <div className="layer" hidden={game.running}>
+      {grid && (
+        <div className="layer" hidden={game.running || top !== grid}>
           <Grid
-            key={top.collection.name}
-            collection={top.collection}
-            pins={config.pins[top.collection.name] ?? []}
+            key={grid.collection.name}
+            collection={grid.collection}
+            pins={config.pins[grid.collection.name] ?? []}
             libraryVersion={libraryVersion}
-            active={!game.running}
+            active={top === grid && !blocked}
             heroArt={heroArt}
             onBack={back}
             onLaunch={launch}
-            onOptions={options}
+            onOptions={onGridOptions}
             onTogglePin={togglePin}
+            onSettings={onSettings}
+          />
+        </div>
+      )}
+      {top?.kind === 'settings' && (
+        <div className="layer" hidden={game.running}>
+          <Settings active={!blocked} onBack={back} notify={notify} />
+        </div>
+      )}
+      {sheet && !game.running && (
+        <div className="layer">
+          <OptionsSheet
+            game={sheet.game}
+            pinned={sheet.inGrid ? (config.pins[sheet.game.playlist] ?? []).includes(sheet.game.path) : undefined}
+            onClose={() => setSheet(undefined)}
+            onPlay={() => {
+              setSheet(undefined);
+              void launch(sheet.game);
+            }}
+            onToggleFavorite={() => {
+              setSheet(undefined);
+              void toggleFavorite(sheet.game);
+            }}
+            onTogglePin={() => {
+              setSheet(undefined);
+              togglePin(sheet.game);
+            }}
+            notify={notify}
           />
         </div>
       )}

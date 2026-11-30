@@ -3,7 +3,7 @@
 A console-style, controller-first frontend for RetroArch (Flatpak), packaged as an AppImage and
 built to run as a Sunshine app.
 
-> Status: M4 (launching via Flatpak RetroArch, Sunshine-friendly). See also [docs/SUNSHINE.md](docs/SUNSHINE.md). See [docs/PLAN.md](docs/PLAN.md).
+> Status: M5 (favorites sync, core association, change log). See also [docs/SUNSHINE.md](docs/SUNSHINE.md). See [docs/PLAN.md](docs/PLAN.md).
 
 ## Install (Bazzite)
 

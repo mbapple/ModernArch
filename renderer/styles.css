@@ -468,3 +468,113 @@ html, body, #root {
   font-size: 1.1rem;
   animation: fade-in 120ms ease both;
 }
+
+/* ---------- Menu (sheet, settings) ---------- */
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow: hidden;
+  min-height: 0;
+}
+.menu-section {
+  margin: 1rem 0 0.3rem;
+  padding: 0 1rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  font-weight: 700;
+}
+.menu-section:first-child { margin-top: 0; }
+.menu-item {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.75rem 1rem;
+  border-radius: calc(var(--radius) * 1.2);
+  color: var(--fg-dim);
+  transition: background 120ms, color 120ms;
+}
+.menu-item.focused {
+  background: color-mix(in srgb, var(--accent) 22%, var(--card));
+  color: var(--fg);
+  box-shadow: inset 0 0 0 0.12rem var(--accent);
+}
+.menu-item.disabled { opacity: 0.45; }
+.menu-item.danger .menu-label { color: #ff8a80; }
+.menu-check { width: 1rem; color: var(--accent); font-size: 0.8rem; text-align: center; }
+.menu-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.menu-label { font-size: 1.1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-detail { font-size: 0.85rem; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-value {
+  flex: none;
+  max-width: 45%;
+  font-size: 0.95rem;
+  color: var(--fg-dim);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.menu-empty { color: var(--fg-faint); padding: 1rem; font-size: 1.1rem; }
+
+/* ---------- Options sheet ---------- */
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.55);
+  animation: fade-in 120ms ease both;
+}
+.sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(44vw, 46rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 3rem 2.5rem 0;
+  background: var(--card);
+  box-shadow: -1rem 0 3rem rgba(0, 0, 0, 0.5);
+  animation: slide-in 160ms ease both;
+}
+@keyframes slide-in { from { transform: translateX(2rem); opacity: 0; } }
+.sheet-kicker {
+  font-size: 0.9rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 700;
+}
+.sheet-title {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1.1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sheet-menu { margin-top: 1.2rem; overflow-y: hidden; flex: 1; }
+.sheet .hints { background: none; padding-left: 0; padding-right: 0; }
+
+/* ---------- Settings ---------- */
+.settings-screen { grid-template-rows: 26vh 1fr auto; background: var(--bg); }
+.settings-body {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  padding: 1rem var(--pad-x) 0;
+  display: flex;
+}
+.settings-menu { width: min(70rem, 100%); }
+.changelog .menu-value { font-size: 0.8rem; }
+.cl-file { color: var(--fg-dim); }
+.cl-time { color: var(--fg-faint); }
